@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-11-30 10:06</title>
+<title>추세 대시보드 v26-11-30 22:20</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -367,7 +367,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-11-30 10:06</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-11-30 22:20</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -2765,18 +2765,27 @@ function openModal(t) {
     renderMemoList(t, x.d, Math.max(0, x.d.length - SHOW_DAYS_STOCK));
   });
 }
-// 무살의 "차트 보기" 링크(#chart=NVDA): 데이터를 읽은 뒤 그 종목을 크게 보기로 한 번 열고 주소에서 지움
+// 무살의 "차트 보기" 링크(#chart=NVDA): 데이터를 읽은 뒤 그 종목을 크게 보기로 한 번 열고 주소에서 지움.
+// 그 창을 사용자가 닫으면(✕·바깥·Esc) 무살로 돌아감. 코드가 다시 그리려고 부르는 closeModal은 돌아가지 않음
+let LINK_BACK = false;
+function userClose() {
+  if (!document.getElementById("modal").classList.contains("open")) return;
+  closeModal();
+  if (!LINK_BACK) return;
+  LINK_BACK = false;
+  if (history.length > 1) history.back(); else location.href = "/trading-musal-web/";
+}
 const LINK_CHART = ((location.hash.match(/chart=([A-Za-z][A-Za-z0-9.\-]{0,6})/) || [])[1] || "").toUpperCase();
 function openLinked() {
   if (!LINK_CHART) return;
   history.replaceState(null, "", location.pathname + location.search);
-  if (TICKERS[LINK_CHART] && infoOf(LINK_CHART)) openModal(LINK_CHART);
+  if (TICKERS[LINK_CHART] && infoOf(LINK_CHART)) { openModal(LINK_CHART); LINK_BACK = true; }
   else toast(LINK_CHART + " 차트가 대시보드에 없어요");
 }
 function closeModal() { const m = document.getElementById("modal"); m.classList.remove("open"); disposeCharts(m); }
-document.getElementById("mClose").addEventListener("click", closeModal);
-document.getElementById("modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+document.getElementById("mClose").addEventListener("click", userClose);
+document.getElementById("modal").addEventListener("click", (e) => { if (e.target.id === "modal") userClose(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") userClose(); });
 
 function refreshDiff() {
   if (!VIEW) return;
@@ -3172,7 +3181,7 @@ function buildHelp() {
 ② 크게 보기 차트에 매수한 날은 <span style="background:rgba(220,38,38,0.24);padding:0 4px">빨강 배경</span>과 봉 아래 <b>N-n 매수 가격</b>, 매도한 날은 <span style="background:rgba(29,78,216,0.22);padding:0 4px">파랑 배경</span>과 봉 위 <b>N-n 매도 가격 손익</b>(N-n은 무살과 같은 이름), 판 건은 들고 있던 기간에 매수가 점선. 머리글 '무살 기록'을 누르면 건별 매수 → 매도와 매도 이유.<br>
 ③ 안 판 건은 <b>손절(무살 손절가) · 매수 · +${BE_R}R</b> 선. 4층 <b>팔기</b> = 종가가 어느 건이든 그 건의 무살 손절가 아래(여러 건이면 "1-2 손절선 아래"). 대시보드는 손절선을 올리지 않고 <b>+${BE_R}R 도달</b>(차트 점 · 다음 할 일)과 더 높은 구조 손절선(선 근처에 마우스)만 알려 줍니다. 1R = 매수가 − 진입 때 손절가.<br>
 날짜: 무살 날짜(한국)와 그 전 거래일 중 체결가가 그날 고가-저가 안에 드는 미국 거래일에 놓습니다. 둘 다 들거나 둘 다 안 들면 전 거래일입니다(한국 밤에 열리는 미국 장은 대부분 자정 뒤라 날짜가 하루 넘어가서). 무살에서 기록하고 이 화면으로 돌아오면 다시 읽습니다.<br>
-무살에서 오기: 무살 현황의 보유 종목을 눌러 <b>차트 보기</b>를 고르면 이 대시보드의 그 종목 크게 보기가 바로 열립니다(나스닥100 종목만). 뒤로 가기로 무살에 돌아갑니다.</td></tr>
+무살에서 오기: 무살 현황의 보유 종목을 눌러 <b>차트 보기</b>를 고르면 이 대시보드의 그 종목 크게 보기가 바로 열립니다(나스닥100 종목만). 이렇게 연 창을 닫으면(✕ · 바깥 · Esc) 무살로 돌아갑니다.</td></tr>
 </table>
 
 <h3 id="h-tags">꼬리표 <small>모든 표 공통</small></h3>
