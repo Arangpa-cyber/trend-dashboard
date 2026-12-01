@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-11-30 22:20</title>
+<title>추세 대시보드 v26-12-01 09:03</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -367,7 +367,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-11-30 22:20</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-01 09:03</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -392,7 +392,7 @@
   <div class="card">
     <div id="marketChart"><div class="placeholder">QQQ 데이터를 기다리는 중</div></div>
     <div class="legend"><i style="color:#ca8a04">━</i> 21 EMA &nbsp; <i style="color:#0d9488">━</i> 50 SMA &nbsp; <i style="color:#7c3aed">━</i> 200 SMA &nbsp; <i style="color:#0d9488">━</i> 거래량 50 SMA &nbsp;
-      <i style="color:#f59e0b">┅</i> 52주 고점 −12%(아래면 대기) &nbsp; <i style="background:rgba(22,163,74,0.30);color:transparent;padding:0 5px">■</i> 팔로스루 데이 &nbsp; <i style="color:var(--memo)">●</i> 메모(봉을 누르면 쓰기)</div>
+      <i style="color:#f59e0b">┅</i> 52주 고점 −12%(아래면 대기) &nbsp; <i style="background:rgba(22,163,74,0.30);color:transparent;padding:0 5px">■</i> 팔로스루 데이 &nbsp; <span id="mkMuLg" hidden><i style="background:rgba(220,38,38,0.24);color:transparent;padding:0 5px">■</i> 매수 <i style="background:rgba(29,78,216,0.22);color:transparent;padding:0 5px">■</i> 매도 &nbsp; </span><i style="color:var(--memo)">●</i> 메모(봉을 누르면 쓰기)</div>
   </div>
 
   <!-- 2층 산업: 돈이 어디로 가나 -->
@@ -601,7 +601,8 @@ function muBuild(buys, sells) {
   return { pos, miss: [...miss] };
 }
 const muOnDash = (t) => !!(TICKERS[t] || DATA[t]);
-const muHeld = (t) => !!(MU && MU.pos[t] && muOnDash(t) && MU.pos[t].trades.some((tr) => tr.lots.some((l) => !l.sold)));
+// ★★ 보유는 종목만. QQQ(시장 지표) 기록은 1층 QQQ 차트에만 그림(4층 종목 표에 넣지 않음)
+const muHeld = (t) => !!(MU && MU.pos[t] && muOnDash(t) && !MARKET.includes(t) && MU.pos[t].trades.some((tr) => tr.lots.some((l) => !l.sold)));
 const holdAll = () => { const mu = MU ? Object.keys(MU.pos).filter(muHeld) : []; return MY.hold.concat(mu.filter((t) => !MY.hold.includes(t))); };
 const watchAll = () => MY.watch.filter((t) => !muHeld(t));
 // 무살 날짜(기기 시간대, 한국) → 미국 거래일: 그 날짜 또는 바로 전 거래일(한국 밤에 열리는 장이라 날짜가 하루 넘어감) 중
@@ -614,9 +615,10 @@ function muDay(ms, price, d) {
   const k = fit.length ? fit[fit.length - 1] : c.length && i < d.length ? c[c.length - 1] : null;
   return k == null ? null : d[k].t;
 }
-// 종목의 무살 기록(거래일을 그 종목 일봉에 맞춰 붙임)
+// 종목(또는 QQQ)의 무살 기록(거래일을 그 일봉에 맞춰 붙임)
+const muSeries = (t) => (MARKET.includes(t) ? DATA[t] : (infoOf(t) || {}).d);
 function muOf(t) {
-  const p = MU && MU.pos[t], x = p && infoOf(t), d = x && x.d;
+  const p = MU && MU.pos[t], d = p && muSeries(t);
   if (!d || !d.length) return null;
   const key = d.length + d[d.length - 1].t;
   if (p._k !== key) { p._k = key; p.trades.forEach((tr) => { tr.lots.forEach((l) => (l.day = muDay(l.ms, l.price, d))); tr.sells.forEach((z) => (z.day = muDay(z.ms, z.price, d))); }); }
@@ -637,7 +639,7 @@ function muPlan(x) {
   const q = lots.reduce((a, l) => a + l.qty, 0), avg = q ? lots.reduce((a, l) => a + l.price * l.qty, 0) / q : top.price;
   return { mu: true, lots, stop: top.stop, top, avg, pnl: price / avg - 1, price, hs: holdStopOf(x), below: lots.filter((l) => l.stop > 0 && price < l.stop) };
 }
-function muPlanHtml(pl) {
+function muPlanHtml(pl, mkt) {   // mkt: 1층 QQQ 차트(4층 팔기 판정 없음)
   const f = (v) => v.toFixed(2), pr = pl.price;
   let h = "<b>무살 기록</b> · 지금 " + f(pr) + (pl.lots.length > 1 ? " · 평균 매수가 " + f(pl.avg) : "") + ' · 손익 <b class="' + (pl.pnl >= 0 ? "chg-up" : "chg-down") + '">' + pctf(pl.pnl) + "</b>";
   pl.lots.forEach((l) => {
@@ -646,7 +648,8 @@ function muPlanHtml(pl) {
   });
   const hs = pl.hs;
   if (hs && hs.stop > pl.stop && hs.stop < pr && (!pl.top.day || hs.t >= pl.top.day)) h += "<br><b>참고</b> 지금 구조 손절선 " + f(hs.stop) + "(" + hs.kind + ", " + md(hs.t) + ")이 무살 손절가보다 높습니다";
-  return h + '<br><span class="muted">팔기 판정은 무살 손절가 그대로입니다(대시보드가 올리지 않음). +' + BE_R + "R 도달과 구조 손절선은 알림만 합니다.</span>";
+  return h + '<br><span class="muted">' + (mkt ? "손절선은 무살 손절가 그대로입니다. +" + BE_R + "R 도달은 알림만 합니다.</span>"
+    : "팔기 판정은 무살 손절가 그대로입니다(대시보드가 올리지 않음). +" + BE_R + "R 도달과 구조 손절선은 알림만 합니다.</span>");
 }
 // 크게 보기 머리글: 이 종목의 무살 기록(건마다 매수 → 매도)
 function muRecHtml(t) {
@@ -698,7 +701,11 @@ function muChanged() {
   if (VIEW) myRefresh(); else renderMyBox();
   const mo = document.getElementById("modal");
   if (mo && mo.classList.contains("open") && MODAL_T) { closeModal(); openModal(MODAL_T); }
+  // 1층 QQQ 차트: QQQ 기록이 바뀌었을 때만 다시 그림(메모를 쓰는 중이면 그대로, 메모 저장 때 다시 그려짐)
+  const mk = document.getElementById("marketChart");
+  if (MARKET_STATE && DATA.QQQ && mk && mk._chart && mk._muSig !== muSig("QQQ") && !mk.querySelector(".memopop")) { drawMarket(DATA.QQQ, MARKET_STATE); fitMarketChart(); }
 }
+const muSig = (t) => (MU && MU.pos[t] ? JSON.stringify(MU.pos[t].trades, ["n", "lots", "sells", "label", "ms", "price", "qty", "stop", "stop0", "sold", "labels", "why"]) : "");
 async function muLogin() {
   if (!SB) return;
   const { error } = await SB.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
@@ -1648,14 +1655,77 @@ function renderMemoList(sym, d, from) {
     ks.map((t) => '<div class="it' + (t < first ? " old" : "") + '" data-t="' + t + '"><span>' + dayLabel(t) + "</span><span>" + pfEsc(m[t]).replace(/\n/g, " · ") + "</span></div>").join("") + "</details>";
   el.querySelectorAll("[data-t]").forEach((z) => z.addEventListener("click", (e) => { e.stopPropagation(); const c = document.getElementById("mDaily"); if (c._memoOpen) c._memoOpen(z.dataset.t); }));
 }
+// 차트 위 가로선 도구: 이름은 왼쪽 끝(addLeftLabels), 선 근처에 마우스를 올리면 근거 상자(여러 선이면 가까운 것),
+// 계획 선은 그림 범위 밖이어도 보이게 가격 눈금을 넓힘. 선을 다 그린 뒤 done()
+function lineKit(chart, bars, el) {
+  const tips = [], extraP = [], leftL = [];
+  const tip = document.createElement("div"); tip.className = "stoptip"; tip.hidden = true; el.appendChild(tip);
+  chart.subscribeCrosshairMove((pm) => {
+    let best = null;
+    if (pm.point) tips.forEach((z) => { const ys = bars.priceToCoordinate(z.p); if (ys != null && Math.abs(pm.point.y - ys) <= 8 && (!best || Math.abs(pm.point.y - ys) < best.dy)) best = { z, ys, dy: Math.abs(pm.point.y - ys) }; });
+    if (!best) { tip.hidden = true; return; }
+    tip.innerHTML = best.z.html; tip.hidden = false;
+    tip.style.left = Math.max(4, Math.min(pm.point.x + 14, el.clientWidth - tip.offsetWidth - 70)) + "px";
+    tip.style.top = (best.ys + 12 + tip.offsetHeight > el.clientHeight ? best.ys - tip.offsetHeight - 12 : best.ys + 12) + "px";
+  });
+  return {
+    tips, leftL,
+    pline: (p, color, style, title, width) => { extraP.push(p); leftL.push({ p, text: title, color }); return bars.createPriceLine({ price: p, color, lineWidth: width || 2, lineStyle: style, axisLabelVisible: true, title: "" }); },
+    done: () => {
+      addLeftLabels(bars, leftL, el);
+      if (extraP.length) bars.applyOptions({ autoscaleInfoProvider: (orig) => {
+        const r = orig(); if (!r || !r.priceRange) return r;
+        r.priceRange.minValue = Math.min(r.priceRange.minValue, ...extraP); r.priceRange.maxValue = Math.max(r.priceRange.maxValue, ...extraP); return r; } });
+    },
+  };
+}
+// ═════ 무살 매매 기록을 차트에 (크게 보기 · 1층 QQQ 같이) ═════
+// 매수일 빨강 · 매도일 파랑 배경(muBgDays → addBg, 같은 날이면 매도) + 글자(건 이름 · 가격 · 판 건의 손익) · 판 건은 들고 있던 기간에 매수가 점선
+// 안 판 건은 손절(무살 손절가) · 매수 · +2R 선(닿으면 선 대신 그날 점으로 알림만). 선 색은 '내 거래' 회색 하나
+const muColors = () => ({ my: DARK ? "#d1d5db" : "#374151", buy: DARK ? "#ef5350" : C.barUp, sell: DARK ? "#64b5f6" : C.barDown });
+function muBgDays(mup) {
+  const buyD = new Set(), sellD = new Set();
+  if (mup) mup.trades.forEach((tr) => { tr.lots.forEach((l) => { if (l.day) buyD.add(l.day); }); tr.sells.forEach((z) => { if (z.day) sellD.add(z.day); }); });
+  return { buyD, sellD };
+}
+function muDrawTrades(chart, d, from, mup, marks) {
+  if (!mup) return;
+  const c = muColors(), inR = (day) => day && day >= d[from].t;
+  mup.trades.forEach((tr) => {
+    tr.lots.forEach((l) => {
+      if (inR(l.day)) marks.push({ time: l.day, position: "belowBar", shape: "square", size: 0, color: c.buy, text: l.label + " 매수 " + l.price.toFixed(2) });
+      const end = l.sold && l.sell ? l.sell.day : null;
+      if (l.day && end) {
+        const span = d.filter((r, i) => i >= from && r.t >= l.day && r.t <= end);
+        if (span.length >= 2) chart.addLineSeries({ color: c.my, lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
+          .setData(span.map((r) => ({ time: r.t, value: l.price })));
+      }
+    });
+    tr.sells.forEach((z) => { if (inR(z.day)) marks.push({ time: z.day, position: "aboveBar", shape: "square", size: 0, color: c.sell, text: (z.labels ? z.labels + " " : "") + "매도 " + z.price.toFixed(2) + (z.ret != null ? " " + pctf(z.ret) : "") }); });
+  });
+}
+function muDrawPlan(pl, d, from, kit, marks, html) {
+  const c = muColors(), LS = LightweightCharts.LineStyle, multi = pl.lots.length > 1;
+  pl.lots.forEach((l) => {
+    const sx = multi ? " " + l.label : "";
+    if (l.stop > 0) { kit.pline(l.stop, "#c2410c", LS.Dashed, "손절" + sx); kit.tips.push({ p: l.stop, html }); }
+    kit.pline(l.price, c.my, LS.Solid, "매수" + sx, 1); kit.tips.push({ p: l.price, html });
+    if (l.beAt != null && !l.beT) { kit.pline(l.beAt, "#9ca3af", LS.Dotted, "+" + BE_R + "R" + sx, 1); kit.tips.push({ p: l.beAt, html }); }
+    if (l.beT && l.beT >= d[from].t) marks.push({ time: l.beT, position: "aboveBar", shape: "circle", color: "#9ca3af", text: (multi ? l.label + " " : "") + "+" + BE_R + "R 도달" });
+  });
+}
+const sortMarks = (marks) => marks.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
 function drawMarket(d, m) {
   if (!HAS_CHART()) return;
-  document.getElementById("marketChart")._redraw = () => drawMarket(d, m);   // 가격 보기(바·종가 선)를 바꾸면 다시 그림
-  const chart = baseChart(document.getElementById("marketChart"), 0.24);
+  const el = document.getElementById("marketChart");
+  el._redraw = () => drawMarket(d, m);   // 가격 보기(바·종가 선)를 바꾸면 다시 그림
+  el._muSig = muSig("QQQ");               // 무살 QQQ 기록이 바뀌면 다시 그림(muChanged)
+  const chart = baseChart(el, 0.24);
   const from = Math.max(0, d.length - SHOW_DAYS_MARKET);
-  // 팔로스루 데이는 초록 배경. 배경은 가장 먼저 추가해서 바 뒤에 깔리게 함
-  const ftdSet = new Set(m.ftds);
-  addBg(chart, d, from, (r, i) => (ftdSet.has(i) ? C.ftdBg : null));
+  // 배경: 내 QQQ 매매일(무살, 매수 빨강 · 매도 파랑)이 팔로스루 데이(초록)보다 먼저. 배경은 가장 먼저 추가해서 바 뒤에 깔리게 함
+  const ftdSet = new Set(m.ftds), mup = muOf("QQQ"), { buyD, sellD } = muBgDays(mup);
+  const lg = document.getElementById("mkMuLg"); if (lg) lg.hidden = ![...buyD, ...sellD].some((t) => t >= d[from].t);   // 범례 '매수 · 매도'는 1년 안에 QQQ 매매가 있을 때만
+  addBg(chart, d, from, (r, i) => (sellD.has(r.t) ? C.sellBg : buyD.has(r.t) ? C.buyBg : ftdSet.has(i) ? C.ftdBg : null));
   const mbars = addBars(chart, d, from);
   addLine(chart, d, m.ma50, from, C.ma10, 2);
   addLine(chart, d, m.ma200, from, C.ma40, 2);
@@ -1665,10 +1735,17 @@ function drawMarket(d, m) {
   const vm = chart.addLineSeries({ priceScaleId: "vol", color: C.ma10, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
   const vma = smaArr(d.map((r) => r.v), 50);
   vm.setData(d.map((r, i) => ({ time: r.t, value: vma[i] })).filter((p, i) => i >= from && p.value != null));
-  addVolProfile(chart, mbars, document.getElementById("marketChart"), d, from);
+  addVolProfile(chart, mbars, el, d, from);
+  const kit = lineKit(chart, mbars, el), marks = [];
   mbars.createPriceLine({ price: m.line, color: C.box, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: "" });   // 이 선 아래로 마감하면 대기
-  addLeftLabels(mbars, [{ p: m.line, text: "52주 고점 −" + Math.round(CORR_52W * 100) + "%", color: C.box }], document.getElementById("marketChart"));
-  addMemo(chart, mbars, document.getElementById("marketChart"), "QQQ", d, from);
+  kit.leftL.push({ p: m.line, text: "52주 고점 −" + Math.round(CORR_52W * 100) + "%", color: C.box });
+  // 무살 QQQ 매매 기록(크게 보기와 같은 방식): 매수·매도 글자 · 판 건 매수가 점선 · 안 판 건 손절 · 매수 · +2R 선
+  muDrawTrades(chart, d, from, mup, marks);
+  const mp = mup && muPlan({ t: "QQQ", d });
+  if (mp) muDrawPlan(mp, d, from, kit, marks, muPlanHtml(mp, true));
+  kit.done();
+  if (marks.length) mbars.setMarkers(sortMarks(marks));
+  addMemo(chart, mbars, el, "QQQ", d, from);
   chart._n = d.length - from; fitChart(chart);
 }
 function drawDaily(el, d, cls, t, x) {
@@ -1678,8 +1755,7 @@ function drawDaily(el, d, cls, t, x) {
   const from = Math.max(0, d.length - SHOW_DAYS_STOCK);
   const ed = earnDates(t);
   // 내 매매일: 매수 빨강 · 매도 파랑 배경(무살 건 · 직접 넣은 ★★ 매수일). 같은 날이면 매도, 실적일보다 내 거래가 먼저
-  const mup = muOf(t), buyD = new Set(), sellD = new Set();
-  if (mup) mup.trades.forEach((tr) => { tr.lots.forEach((l) => { if (l.day) buyD.add(l.day); }); tr.sells.forEach((z) => { if (z.day) sellD.add(z.day); }); });
+  const mup = muOf(t), { buyD, sellD } = muBgDays(mup);
   const hp = x && myLevel(t) === 2 ? holdPlan(x) : null;
   const hpI = hp && !hp.mu && hp.buy != null && hp.date ? d.findIndex((r) => r.t >= hp.date) : -1;
   const hpBuyT = hpI >= from ? d[hpI].t : null;
@@ -1708,23 +1784,8 @@ function drawDaily(el, d, cls, t, x) {
   if (cls && cls.box && cls.state !== "deep" && (!cls.rg || cls.rg.r === 2) && !bxs.some((b) => b.from === cls.box.from))
     bxs.push({ from: cls.box.from, to: null, top: cls.box.top, bottom: cls.box.bottom, depth: (cls.box.top - cls.box.bottom) / cls.box.top, weeks: cls.weeks, open: true });
   const marks = [];
-  // 무살 매매 기록: 매수일 빨강 · 매도일 파랑 배경(위 addBg) + 글자(건 이름 · 가격 · 판 건의 손익) · 판 건은 들고 있던 기간에 매수가 점선
-  const myC = DARK ? "#d1d5db" : "#374151", buyC = DARK ? "#ef5350" : C.barUp, sellC = DARK ? "#64b5f6" : C.barDown;
-  if (mup) {
-    const inR = (day) => day && day >= d[from].t;
-    mup.trades.forEach((tr) => {
-      tr.lots.forEach((l) => {
-        if (inR(l.day)) marks.push({ time: l.day, position: "belowBar", shape: "square", size: 0, color: buyC, text: l.label + " 매수 " + l.price.toFixed(2) });
-        const end = l.sold && l.sell ? l.sell.day : null;
-        if (l.day && end) {
-          const span = d.filter((r, i) => i >= from && r.t >= l.day && r.t <= end);
-          if (span.length >= 2) chart.addLineSeries({ color: myC, lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
-            .setData(span.map((r) => ({ time: r.t, value: l.price })));
-        }
-      });
-      tr.sells.forEach((z) => { if (inR(z.day)) marks.push({ time: z.day, position: "aboveBar", shape: "square", size: 0, color: sellC, text: (z.labels ? z.labels + " " : "") + "매도 " + z.price.toFixed(2) + (z.ret != null ? " " + pctf(z.ret) : "") }); });
-    });
-  }
+  // 무살 매매 기록: 매수일 빨강 · 매도일 파랑 배경(위 addBg) + 글자 · 판 건 매수가 점선(muDrawTrades, 1층 QQQ와 같음)
+  muDrawTrades(chart, d, from, mup, marks);
   if (cls && cls.rg && cls.rg.r === 1) {          // 1단계: 상자 대신 저점(지지선)과 저점 대비 상승률
     const sp = d.filter((r, i) => i >= from);
     mkLine(sp, cls.rg.lo, 2);
@@ -1743,31 +1804,12 @@ function drawDaily(el, d, cls, t, x) {
     top.setMarkers([{ time: span[Math.floor(span.length / 2)].t, position: "aboveBar", shape: "square", size: 0, color: txtColor,
       text: b.weeks + "주 · 폭 " + (b.depth * 100).toFixed(0) + "%" + (b.open ? " · 진행" : "") }]);
   });
-  // 선 근처에 마우스를 올리면 근거 상자(여러 선이면 가까운 것)
-  const tips = [];
-  const tip = document.createElement("div"); tip.className = "stoptip"; tip.hidden = true; el.appendChild(tip);
-  chart.subscribeCrosshairMove((pm) => {
-    let best = null;
-    if (pm.point) tips.forEach((z) => { const ys = bars.priceToCoordinate(z.p); if (ys != null && Math.abs(pm.point.y - ys) <= 8 && (!best || Math.abs(pm.point.y - ys) < best.dy)) best = { z, ys, dy: Math.abs(pm.point.y - ys) }; });
-    if (!best) { tip.hidden = true; return; }
-    tip.innerHTML = best.z.html; tip.hidden = false;
-    tip.style.left = Math.max(4, Math.min(pm.point.x + 14, el.clientWidth - tip.offsetWidth - 70)) + "px";
-    tip.style.top = (best.ys + 12 + tip.offsetHeight > el.clientHeight ? best.ys - tip.offsetHeight - 12 : best.ys + 12) + "px";
-  });
-  const extraP = [];   // 계획 선은 그림 범위 밖이어도 보이게 가격 눈금을 넓힘
-  const leftL = [];    // 선 이름은 왼쪽 끝에(addLeftLabels)
-  const pline = (p, color, style, title, width) => { extraP.push(p); leftL.push({ p, text: title, color }); return bars.createPriceLine({ price: p, color, lineWidth: width || 2, lineStyle: style, axisLabelVisible: true, title: "" }); };
+  // 가로선(손절 · 매수 · +2R · 계획 손절): 이름은 왼쪽 끝, 선 근처에 마우스를 올리면 근거 상자(lineKit)
+  const kit = lineKit(chart, bars, el), { tips, pline } = kit;
   const LS = LightweightCharts.LineStyle;
   // ★★ 보유: 손절선 · 매수가 · 다음 올릴 자리(+2R)  (hp는 위 배경에서 계산)
   if (hp && hp.mu) {   // 무살 보유: 안 판 건마다 손절(무살 손절가) · 매수 · +2R(닿으면 그날 점으로 알림만)
-    const html = muPlanHtml(hp), multi = hp.lots.length > 1;
-    hp.lots.forEach((l) => {
-      const sx = multi ? " " + l.label : "";
-      if (l.stop > 0) { pline(l.stop, "#c2410c", LS.Dashed, "손절" + sx); tips.push({ p: l.stop, html }); }
-      pline(l.price, myC, LS.Solid, "매수" + sx, 1); tips.push({ p: l.price, html });
-      if (l.beAt != null && !l.beT) { pline(l.beAt, "#9ca3af", LS.Dotted, "+" + BE_R + "R" + sx, 1); tips.push({ p: l.beAt, html }); }
-      if (l.beT && l.beT >= d[from].t) marks.push({ time: l.beT, position: "aboveBar", shape: "circle", color: "#9ca3af", text: (multi ? l.label + " " : "") + "+" + BE_R + "R 도달" });
-    });
+    muDrawPlan(hp, d, from, kit, marks, muPlanHtml(hp));
   } else if (hp) {
     const html = holdPlanHtml(hp);
     pline(hp.stop, "#c2410c", LS.Dashed, hp.by === "be" ? "손절(본전)" : "손절");
@@ -1776,7 +1818,7 @@ function drawDaily(el, d, cls, t, x) {
     if (hp.buy != null) {
       pline(hp.buy, DARK ? "#d1d5db" : "#374151", LS.Solid, "매수", 1);
       tips.push({ p: hp.buy, html });
-      if (hpBuyT) marks.push({ time: hpBuyT, position: "belowBar", shape: "square", size: 0, color: buyC, text: "매수" });
+      if (hpBuyT) marks.push({ time: hpBuyT, position: "belowBar", shape: "square", size: 0, color: muColors().buy, text: "매수" });
       if (!hp.beHit) { pline(hp.beAt, "#9ca3af", LS.Dotted, "+" + BE_R + "R → 본전", 1); tips.push({ p: hp.beAt, html }); }
     }
   }
@@ -1804,12 +1846,8 @@ function drawDaily(el, d, cls, t, x) {
         "<br><b>계획</b> " + why + '<br><span class="muted">' + (gap > STOP_MAX ? "손절 거리가 " + P0(STOP_MAX) + "보다 멀어 불리한 자리입니다." : "이 선 아래로 종가가 내려가면 구조가 깨집니다.") + "</span>" });
     }
   }
-  addLeftLabels(bars, leftL, el);
-  if (extraP.length) bars.applyOptions({ autoscaleInfoProvider: (orig) => {
-    const r = orig(); if (!r || !r.priceRange) return r;
-    r.priceRange.minValue = Math.min(r.priceRange.minValue, ...extraP); r.priceRange.maxValue = Math.max(r.priceRange.maxValue, ...extraP); return r; } });
-  marks.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
-  if (marks.length) bars.setMarkers(marks);
+  kit.done();
+  if (marks.length) bars.setMarkers(sortMarks(marks));
   addMemo(chart, bars, el, t, d, from);
   chart._n = d.length - from; fitChart(chart);
 }
@@ -3030,6 +3068,7 @@ function buildHelp() {
 <tr><td style="color:#2a78d6">▇ 매물대</td><td>1년 동안 거래량이 많이 쌓인 가격대. 가격축 바로 옆에 파란색으로 그립니다. 왼쪽 위 <b>매물대</b> 버튼을 누르면 <b>핵심 띠 · 50칸 전체 · 끔</b> 중에서 고릅니다. 고른 것은 1층과 크게 보기 차트에 함께 적용되고 브라우저에 기억됩니다. <b>50칸</b>: 가격을 50칸으로 나눈 전체 분포(막대 길이 = 가장 큰 칸 대비). <b>핵심</b>: 거래가 몰린 <b>구간</b>을 띠로 그립니다. 앞뒤 칸과 평균 낸 거래량이 가장 많은 곳의 ${Math.round(VP_BAND * 100)}% 이상인 칸이 이어진 곳을 한 띠로 묶고(최대 ${VP_MAX_BANDS}개, 기준에 못 미치면 더 적게), 띠 안에서 가장 많은 칸을 진하게, 왼쪽 끝 숫자는 1년 거래량 중 그 띠의 몫(%)입니다. ${Math.round(VP_BAND * 100)}%는 책에 없는 이 대시보드의 값입니다(5년 시험에서 40-80% 모두 결과가 비슷했고, 띠가 너무 넓지도 좁지도 않은 값으로 고름). 현재가 위의 띠는 저항, 아래는 지지 후보입니다. 일봉 기준 근사입니다(하루 거래량을 그날 저가-고가에 똑같이 나눠 담음). <b>매물대 베이스</b> 종목은 지금 베이스와 겹친 가장 큰 띠를 더 진하게 칠하고 "· 베이스"를 붙입니다. 종목 크게 보기 차트에도 같은 버튼이 있습니다.</td></tr>
 <tr><td style="color:#f59e0b">┅ 52주 고점 −${P(CORR_52W)}</td><td>판정 조건 ③. 종가가 이 주황 점선 아래면 대기(보통보다 깊은 조정). 이름은 차트 왼쪽 끝, 값은 오른쪽 가격축에 나옵니다.</td></tr>
 <tr><td><span style="background:rgba(22,163,74,0.30);padding:0 8px">초록 배경</span></td><td>팔로스루 데이. 조정 뒤 상승 전환 확인(판정에는 쓰지 않음, 아래 설명).</td></tr>
+<tr><td><span style="background:rgba(220,38,38,0.24);padding:0 8px">빨강</span> / <span style="background:rgba(29,78,216,0.22);padding:0 8px">파랑 배경</span></td><td>무살에 기록한 내 QQQ 매수 / 매도일(로그인 시, 크게 보기와 같은 방식). 봉 아래 <b>N-n 매수 가격</b>, 봉 위 <b>N-n 매도 가격 손익</b>, 안 판 건은 손절(무살 손절가) · 매수 · +${BE_R}R 선. 팔로스루 데이와 겹치면 내 거래 색이 먼저입니다. 1년 안에 QQQ 매매가 있을 때만 아래 범례에 나옵니다.</td></tr>
 </table>
 
 <h3 id="h-ddftd">팔로스루 데이 <small>차트 초록 배경 · 판정에는 안 씀</small></h3>
@@ -3178,7 +3217,7 @@ function buildHelp() {
 <tr><td>저장과 기기 간 이동</td><td>내 종목은 <b>이 브라우저에만</b> 저장되고 GitHub(공개 저장소)로는 보내지 않습니다. 바꾼 뒤 '설정 링크 복사'로 만든 링크를 다른 기기에서 한 번 여세요. 링크의 # 뒤 내용은 서버로 전송되지 않습니다. 링크를 연 기기의 내 종목은 링크 내용으로 바뀝니다.</td></tr>
 <tr><td>무살 연결</td><td>⚙ 설정 › 내 종목 아래 <b>Google로 로그인</b>. 매매 일지 웹앱 <b>트레이딩:무살</b>과 같은 계정이고 같은 주소(arangpa-cyber.github.io)라, 이 브라우저에서 무살에 로그인돼 있으면 여기서도 이미 로그인 상태입니다(로그아웃도 함께). 무살 기록은 <b>읽기만</b> 합니다. 달러 종목만, 자산명을 티커로 적은 기록만 맞춥니다(앞의 영문 티커만 봄, 대시보드에 없는 종목은 설정에 이름만 나옴).<br>
 ① 무살에 안 판 매수 건이 있는 종목은 <b>★★ 보유</b>로 들어가고 다 팔면 빠집니다(별 메뉴로는 못 뺌). 직접 고른 ★★과 매수가는 그대로입니다.<br>
-② 크게 보기 차트에 매수한 날은 <span style="background:rgba(220,38,38,0.24);padding:0 4px">빨강 배경</span>과 봉 아래 <b>N-n 매수 가격</b>, 매도한 날은 <span style="background:rgba(29,78,216,0.22);padding:0 4px">파랑 배경</span>과 봉 위 <b>N-n 매도 가격 손익</b>(N-n은 무살과 같은 이름), 판 건은 들고 있던 기간에 매수가 점선. 머리글 '무살 기록'을 누르면 건별 매수 → 매도와 매도 이유.<br>
+② 크게 보기 차트에 매수한 날은 <span style="background:rgba(220,38,38,0.24);padding:0 4px">빨강 배경</span>과 봉 아래 <b>N-n 매수 가격</b>, 매도한 날은 <span style="background:rgba(29,78,216,0.22);padding:0 4px">파랑 배경</span>과 봉 위 <b>N-n 매도 가격 손익</b>(N-n은 무살과 같은 이름), 판 건은 들고 있던 기간에 매수가 점선. 머리글 '무살 기록'을 누르면 건별 매수 → 매도와 매도 이유. <b>QQQ</b> 기록(자산명 QQQ)은 1층 QQQ 차트에 같은 방식으로 그립니다(배경 · 글자 · 점선 · 안 판 건의 손절 · 매수 · +${BE_R}R 선, 선 근처에 마우스를 올리면 건별 손익). QQQ는 종목이 아니라 ★★ 보유·4층에는 넣지 않습니다.<br>
 ③ 안 판 건은 <b>손절(무살 손절가) · 매수 · +${BE_R}R</b> 선. 4층 <b>팔기</b> = 종가가 어느 건이든 그 건의 무살 손절가 아래(여러 건이면 "1-2 손절선 아래"). 대시보드는 손절선을 올리지 않고 <b>+${BE_R}R 도달</b>(차트 점 · 다음 할 일)과 더 높은 구조 손절선(선 근처에 마우스)만 알려 줍니다. 1R = 매수가 − 진입 때 손절가.<br>
 날짜: 무살 날짜(한국)와 그 전 거래일 중 체결가가 그날 고가-저가 안에 드는 미국 거래일에 놓습니다. 둘 다 들거나 둘 다 안 들면 전 거래일입니다(한국 밤에 열리는 미국 장은 대부분 자정 뒤라 날짜가 하루 넘어가서). 무살에서 기록하고 이 화면으로 돌아오면 다시 읽습니다.<br>
 무살에서 오기: 무살 현황의 보유 종목을 눌러 <b>차트 보기</b>를 고르면 이 대시보드의 그 종목 크게 보기가 바로 열립니다(나스닥100 종목만). 이렇게 연 창을 닫으면(✕ · 바깥 · Esc) 무살로 돌아갑니다.</td></tr>
@@ -3222,7 +3261,7 @@ function buildHelp() {
 <tr><td style="color:#7c3aed">━ 200일선</td><td>장기 추세선.</td></tr>
 <tr><td style="color:#f59e0b">━ 주황 선</td><td><b>베이스</b>(2단계에서 시작한 것만): 위(실선)는 상단=돌파 기준, 아래(점선)는 하단. 글자는 기간(주)과 <b>폭</b>(상단에서 하단까지 몇 % 내려갔나). 돌파한 베이스는 돌파한 날까지, 지금 만드는 베이스는 "진행"으로 오른쪽 끝까지 그립니다.<br><b>저항선</b>: 1·3단계 구간은 베이스가 아니라서 상자 대신 상단 선 하나만 그립니다. 지난 구간을 넘었으면 "저항 n 돌파"(와인스타인: 이 돌파가 2단계의 시작), 지금 1·3단계면 최근 26주 고점에 "저항 n". 4단계(하락 중)에 시작한 박스권은 그리지 않습니다. 1단계면 저점(점선)과 저점 대비 상승률도 함께 그립니다.</td></tr>
 <tr><td><span style="background:rgba(250,204,21,0.38);padding:0 8px">노란 배경</span></td><td>실적 발표일. 그날을 칠합니다. 지난 1년 발표일과 다가오는 발표일이 나옵니다. 실적 전후로 갭이 생기기 쉬우니 베이스와 돌파를 볼 때 함께 확인하세요. 장 마감 뒤 발표는 주가 반응이 다음 날 바에 나타납니다.</td></tr>
-<tr><td><span style="background:rgba(220,38,38,0.24);padding:0 8px">빨강 배경</span> / <span style="background:rgba(29,78,216,0.22);padding:0 8px">파랑 배경</span></td><td>크게 보기에서 내가 산 날 / 판 날(무살 기록, 직접 넣은 ★★ 매수일). 증권사 화면처럼 매수 빨강 · 매도 파랑이라 오름·내림 바 색과 같은 계열입니다. 같은 날 사고 팔았으면 파랑, 실적 발표일과 겹치면 내 거래 색이 먼저입니다(노랑은 그날 안 보임).</td></tr>
+<tr><td><span style="background:rgba(220,38,38,0.24);padding:0 8px">빨강 배경</span> / <span style="background:rgba(29,78,216,0.22);padding:0 8px">파랑 배경</span></td><td>크게 보기에서 내가 산 날 / 판 날(무살 기록, 직접 넣은 ★★ 매수일). 1층 QQQ 차트에는 무살 QQQ 기록이 같은 색으로 나옵니다. 증권사 화면처럼 매수 빨강 · 매도 파랑이라 오름·내림 바 색과 같은 계열입니다. 같은 날 사고 팔았으면 파랑, 실적 발표일과 겹치면 내 거래 색이 먼저입니다(노랑은 그날 안 보임).</td></tr>
 <tr><td style="color:#b91c1c">┄ 붉은 점선</td><td>최근 52주 고점. 오른쪽 가격 축에 값이 나옵니다.</td></tr>
 <tr><td>크게 보기</td><td>일봉 1년 한 장을 화면 가득 보여 줍니다(21 EMA, 50 SMA, 200 SMA, 거래량 50 SMA, 매물대). 차트에는 베이스 상단·하단·폭이 함께 나옵니다.</td></tr>
 </table>
