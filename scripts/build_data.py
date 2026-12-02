@@ -33,6 +33,7 @@ import datetime as dt
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -84,6 +85,40 @@ def wait_for_settle():
     if 0 < early <= 90 * 60:
         print(f"동부 {now:%H:%M} — 시간외 거래 마감 뒤 {SETTLE_NY:%H:%M}까지 {early / 60:.0f}분 기다림", flush=True)
         time.sleep(early)
+
+
+def settle_target(now):
+    """이번 실행이 받을 장 마감 기준 시각: 동부 20:15. 그보다 90분 넘게 이르면(wait_for_settle이 안 기다리는 때) 전날 20:15."""
+    target = now.replace(hour=SETTLE_NY.hour, minute=SETTLE_NY.minute, second=0, microsecond=0)
+    if (target - now).total_seconds() > 90 * 60:
+        target -= dt.timedelta(days=1)
+    return target
+
+
+def already_done(now=None, cur=None):
+    """늦게 온 예약 실행인데, 그 사이 수동 실행이 이미 같은 장 마감 뒤 자료를 받았으면 True(그냥 끝냄).
+    (2026-12-02 예약이 3시간 넘게 안 와서 수동 실행 → 뒤늦게 온 예약이 Alpha Vantage 하루 25회를 또 쓰지 않게)
+    예약은 만들어진 때의 커밋을 받으므로 최신 main의 data.json을 다시 받아 봄. 수동 실행은 늘 받음."""
+    if os.environ.get("GITHUB_EVENT_NAME") != "schedule":
+        return False
+    if cur is None:
+        try:
+            subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--depth=1", "origin", "main"], check=True, timeout=120)
+            cur = json.loads(subprocess.run(["git", "-C", ROOT, "show", "FETCH_HEAD:data.json"],
+                                            check=True, capture_output=True, timeout=60).stdout)
+        except Exception as e:
+            print(f"최신 data.json 확인 실패({e}) — 그대로 받음", flush=True)
+            return False
+    try:
+        gen = dt.datetime.fromisoformat(cur["generated"])
+    except Exception:
+        return False
+    now = now or dt.datetime.now(NY)
+    target = settle_target(now)
+    if gen >= target:
+        print(f"이미 받음: data.json {gen.astimezone(NY):%m-%d %H:%M} 동부 ≥ 기준 {target:%m-%d %H:%M} — 예약 실행 건너뜀", flush=True)
+        return True
+    return False
 
 
 def get_json(url, headers=None, timeout=30):
@@ -699,6 +734,8 @@ def settle_pending(hist, pending, series, today):
 
 
 def main():
+    if already_done():
+        return
     if not KEY:
         sys.exit("TWELVE_DATA_KEY 환경변수가 없습니다.")
     prev = {}
