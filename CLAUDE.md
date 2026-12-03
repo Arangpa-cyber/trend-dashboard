@@ -42,7 +42,7 @@
 
 - **시세**: Twelve Data 무료 키(분당 8회, 하루 800회). 시장 지표 `MARKET`(2026-11-19부터 QQQ 하나) + 100종목 + 큰손 종목, 약 109개 15분. (QQQE·XLY·XLP·섹터 ETF는 판정에 안 써서 뺌)
 - **실행 시각**: GitHub 예약은 2026-11 내내 1시간 안팎 늦었고(실제 반영 한국 10:50-11:06, 화면 `SERVER_LAG_MS`=95분 = 11:05), 12-01 2시간 · 12-02 21시간(다음 날 06:53) · 12-03 2시간 넘게 안 옴. 2026년 GitHub 예약 지연·누락은 널리 신고됨(우리 설정 문제 아님). 수동 실행(workflow_dispatch)은 바로 시작.
-  → 2026-12-03 사용자 채택(A안): 바깥 타이머(cron-job.org, 사용자 계정)가 한국 화-토 09:20에 GitHub API `POST /repos/Arangpa-cyber/trend-dashboard/actions/workflows/update-data.yml/dispatches` 본문 `{"ref":"main","inputs":{"auto":"true"}}`로 부름. 토큰은 fine-grained(이 저장소만, Actions 읽기·쓰기), 사용자가 타이머 서비스에만 넣음(Claude는 안 봄). 겨울은 스크립트가 동부 20:15까지 기다려 한국 10:31쯤, 여름은 09:36쯤 반영 예상. GitHub 예약은 예비로 남김.
+  → 2026-12-03 사용자 채택(A안): 바깥 타이머(cron-job.org, 사용자 계정)가 한국 화-토 09:20에 GitHub API `POST /repos/Arangpa-cyber/trend-dashboard/actions/workflows/update-data.yml/dispatches` 본문 `{"ref":"main","inputs":{"auto":"true"}}`로 부름. 토큰은 fine-grained(이름 trend-dashboard timer, 이 저장소만, Actions 읽기·쓰기, 만료 없음 = 사용자 개입 최소), 사용자가 타이머 서비스에만 붙여 넣음(Claude는 안 봄, 문제가 생기면 GitHub Settings → Developer settings → Fine-grained tokens에서 지움). cron-job.org 작업 이름 '추세 대시보드 데이터 갱신'(실패·회복 이메일 알림, 응답 기록 켬). 그곳의 TEST RUN은 Claude 내장 브라우저에서 로봇 확인에 막힘 → 시험은 실행 시각을 몇 분 뒤로 잠시 바꿔서 함. 겨울은 스크립트가 동부 20:15까지 기다려 한국 10:31쯤, 여름은 09:36쯤 반영 예상. GitHub 예약은 예비로 남김.
   자동 실행(`is_auto`: 예약, 또는 workflow_dispatch + `AUTO_RUN`=true)은 `already_done()`이 최신 main의 data.json `generated`가 이번 기준 시각(동부 20:15, 90분 넘게 이르면 전날 20:15) 뒤면 바로 끝냄(Alpha Vantage 하루 25회를 두 번 쓰지 않게, 2026-12-02 추가, 21시간 늦게 온 12-02 예약(한국 12-03 06:53)에서 작동 확인). 직접 누른 실행은 늘 받음.
 - **끝나지 않은 일봉 버리기(`drop_unfinished`)**: 받은 마지막 일봉이 "미국 오늘"이고 동부 20:00 전이면 버림. 2026-11-13 02:31 한국시간(미국 장중) 수동 실행에서 QQQ 11-12 봉이 거래량 38만 주·종가는 전날 값으로 저장돼 종목 단계·위치가 하루 동안 틀렸던 일 이후. 언제 수동 실행해도 완성된 날까지만 들어감.
   서버는 미국 동부 20:15(시간외 마감 15분 뒤) 전이면 기다렸다 받음(`wait_for_settle`). 서머타임 해제 뒤 장 마감 직후 받아 거래량이 덜 집계된 사고(2026-11-02) 때문.
@@ -145,7 +145,7 @@
 
 ## 남은 일 (사용자 확인 필요)
 
-0. **바깥 타이머 첫 실행 확인(2026-12-03 설정)**: 다음 거래일 Actions에 "Manually run by" 실행이 한국 09:20에 생겼는지, 로그에 동부 20:15까지 기다림 · 받음이 찍혔는지, 뒤에 온 GitHub 예약이 "자동 실행 건너뜀"인지 확인. 며칠 맞으면 화면 반영 예상 시각(`SERVER_LAG_MS`·`SERVER_UTC_HOUR/MIN`, 지금 11:05)을 겨울 10:35 · 여름 09:40에 맞게 고침(계절마다 다름: 동부 20:15 + 약 16분). 토큰 만료일 전에 새 토큰으로 바꿔야 함(만료일은 사용자가 기억, 파일에 안 적음).
+0. **바깥 타이머 첫 실행 확인(2026-12-03 설정)**: 12-03 12:16 시험(실행 시각을 잠시 바꿈)에서 cron-job.org 성공 → Actions #38 workflow_dispatch, 로그 `AUTO_RUN: true` 확인. 남은 것: 다음 거래일 Actions에 "Manually run by" 실행이 한국 09:20에 생겼는지, 로그에 동부 20:15까지 기다림 · 받음이 찍혔는지, 뒤에 온 GitHub 예약이 "자동 실행 건너뜀"인지 확인. 며칠 맞으면 화면 반영 예상 시각(`SERVER_LAG_MS`·`SERVER_UTC_HOUR/MIN`, 지금 11:05)을 겨울 10:35 · 여름 09:40에 맞게 고침(계절마다 다름: 동부 20:15 + 약 16분). 토큰은 만료 없음.
 1. **무살 연결 실제 계정 확인**: Supabase Redirect URLs에 `https://arangpa-cyber.github.io/trend-dashboard/` 추가 완료(2026-11-24, localhost:8765는 안 넣음). 무살 웹앱 배포(자산명 티커 자동완성)도 완료. 남은 것: 실제 기록으로 티커 맞춤·매수·매도 날짜·4층 손절 판정 확인(사용자가 '다음에'로 미룸). Claude 데스크톱 앱의 내장 브라우저는 구글 로그인 화면을 열지 못해(탭이 닫힘), 확인은 무살에 로그인된 사용자 크롬(Claude in Chrome)에서 대시보드를 열어 하는 것이 가장 간단.
 2. **나스닥100 정기 변경(12월)**: 보통 12월 둘째 금요일(2026-12-11) 발표, 12-21 전 적용. 화요일 Claude 예약 작업(`press-notices.json`, 2026-11-17 실행 확인)이 알림을 띄우면 `UNIVERSE`·산업 분류·`profiles.json`을 한 번에 고치고 `python3 scripts/check_profiles.py`로 확인. `QQQ_W` 스냅샷은 서버 비중이 있으면 필요 없음. 새 종목이 최근 상장이면 "상장 초기"로 나옴.
 3. **산업 묶음 분기 점검**(다음: 2026-12 나스닥100 정기 변경 때 함께): 위 "산업 분류" 편입·점검 규칙대로. 남은 경계 종목: ROP(데이터는 비즈니스 서비스), 경기소비재·미디어·통신(묶음 안 상관이 낮음, 대안이 더 나쁨), SPCX·HONA(상장 1년 뒤 우주·방산 확인). 여러 산업 소속 후보(TSLA·SPCX·CEG 등)도 이때 데이터·논리 둘 다 맞는지 확인.
