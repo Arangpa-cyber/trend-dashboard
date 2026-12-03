@@ -95,11 +95,19 @@ def settle_target(now):
     return target
 
 
+def is_auto():
+    """자동 실행인가: GitHub 예약(schedule) 또는 바깥 타이머가 부른 실행(workflow_dispatch + 입력 auto=true).
+    사용자가 Actions에서 직접 누른 실행은 자동이 아님(늘 받음)."""
+    ev = os.environ.get("GITHUB_EVENT_NAME")
+    return ev == "schedule" or (ev == "workflow_dispatch" and os.environ.get("AUTO_RUN", "").strip().lower() == "true")
+
+
 def already_done(now=None, cur=None):
-    """늦게 온 예약 실행인데, 그 사이 수동 실행이 이미 같은 장 마감 뒤 자료를 받았으면 True(그냥 끝냄).
-    (2026-12-02 예약이 3시간 넘게 안 와서 수동 실행 → 뒤늦게 온 예약이 Alpha Vantage 하루 25회를 또 쓰지 않게)
-    예약은 만들어진 때의 커밋을 받으므로 최신 main의 data.json을 다시 받아 봄. 수동 실행은 늘 받음."""
-    if os.environ.get("GITHUB_EVENT_NAME") != "schedule":
+    """자동 실행인데 다른 실행이 이미 같은 장 마감 뒤 자료를 받았으면 True(그냥 끝냄).
+    (2026-12-02 예약이 3시간 넘게 안 와서 수동 실행 → 뒤늦게 온 예약이 Alpha Vantage 하루 25회를 또 쓰지 않게.
+    2026-12-03부터 바깥 타이머가 주 실행, GitHub 예약은 예비라 둘 다 오는 날이 많음)
+    예약은 만들어진 때의 커밋을 받으므로 최신 main의 data.json을 다시 받아 봄. 직접 누른 실행은 늘 받음."""
+    if not is_auto():
         return False
     if cur is None:
         try:
@@ -116,7 +124,7 @@ def already_done(now=None, cur=None):
     now = now or dt.datetime.now(NY)
     target = settle_target(now)
     if gen >= target:
-        print(f"이미 받음: data.json {gen.astimezone(NY):%m-%d %H:%M} 동부 ≥ 기준 {target:%m-%d %H:%M} — 예약 실행 건너뜀", flush=True)
+        print(f"이미 받음: data.json {gen.astimezone(NY):%m-%d %H:%M} 동부 ≥ 기준 {target:%m-%d %H:%M} — 자동 실행 건너뜀", flush=True)
         return True
     return False
 
