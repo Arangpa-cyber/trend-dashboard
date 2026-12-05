@@ -21,7 +21,7 @@
 // node backtest/tests/26-12-06_slots5_swap_tax.js
 const { world } = require('../lib/world.js');
 const { state } = require('../lib/state.js');
-const { P, cagrMdd } = require('../lib/stats.js');
+const { P, cagrMdd, mean, med } = require('../lib/stats.js');
 const Bd = require('../lib/data.js');
 
 const M = Bd.market(), A0 = require('../lib/world.js').app();
@@ -92,7 +92,8 @@ function sim(R, per, o) {
     while (ti < T.length && T[ti].day === day) {
       const e = T[ti++];
       if (held.some((h) => h.t === e.t)) continue;
-      const want = value() / slots * (halfWait && WG.get(day) === 0.5 ? 0.5 : 1);   // 대기면 절반 크기(빈 자리를 무엇으로 채우든 1층 판정으로)
+      // 대기면 절반 크기(빈 자리를 무엇으로 채우든 1층 판정으로). halfWait 'notFirst' = 대기여도 첫 박스 돌파는 평소 크기(5번, 12-06 사용자 결정)
+      const want = value() / slots * (halfWait && WG.get(day) === 0.5 && !(halfWait === 'notFirst' && e.n === 1) ? 0.5 : 1);
       // 자리가 남아도 쓸 돈(현금 + QQQ)이 살 크기의 절반이 안 되면 자리가 찬 것으로 봄(아주 작은 종목이 자리를 차지하지 않게)
       if (held.length >= slots || c + q * (1 - fee) < want * half) {
         let v = null; const rsOf = (h) => S.RSd[qi][h.t] ?? -1, retOf = (h) => h.last / h.p0 - 1;
@@ -134,7 +135,9 @@ const ALL = [...BASE, ['종목 10 · 빈 자리 현금 · 안 갈아탐(참고)'
 const SC = [['수수료 0 · 세금 없음', { fee: 0, tax: false }], ['0.1% · 세금 없음', { fee: 0.001, tax: false }], ['0.25% · 세금 없음', { fee: 0.0025, tax: false }],
   ['0.1% · 세금(1억)', { fee: 0.001, tax: true }], ['0.25% · 세금(1억)', { fee: 0.0025, tax: true }], ['0.25% · 세금(5억)', { fee: 0.0025, tax: true, ded: 0.005 }]];
 
+const ONLY5 = process.argv[2] === '5';   // node ... 5 = 5번만
 console.log(`\n사는 후보 ${R.EV.length}건 (2007-2026)`);
+if (!ONLY5) {
 console.log('\n== 1) 전체 2007-2026 · 세후 연 수익·최대 낙폭 (수익÷낙폭), 끝에 모두 팔고 세금까지 낸 값 ==');
 console.log(''.padEnd(44) + SC.map(([n]) => n.padEnd(24)).join(''));
 const KEEP = {};
@@ -162,3 +165,25 @@ const yearly = (eq) => { const m = new Map(); let prev = eq[0][1]; for (const [d
   for (const [nm, o] of [['빈 자리 현금 · 안 갈아탐', { idle: 'cash', swap: 'none' }], ['빈 자리 현금 · RS 가장 낮은 것', { idle: 'cash', swap: 'rsLow' }], ['빈 자리 현금 · RS 80 아래일 때만', { idle: 'cash', swap: 'rs80' }], ['빈 자리 현금 · RS 10 넘게 차이', { idle: 'cash', swap: 'rsGap' }],
     ['빈 자리 QQQ 1층 · 안 갈아탐', { idle: 'qqq1', swap: 'none' }], ['빈 자리 QQQ 1층 · RS 80 아래일 때만', { idle: 'qqq1', swap: 'rs80' }]])
     console.log(nm.padEnd(36) + [0.3, 0.5, 0.7].map((h) => `${h}: ${fm(sim(R, PER[0], { fee: 0.0025, tax: true, ...o, half: h }))}`).join('')); }
+}
+
+// 5) (26-12-06 덧붙임, 사용자 결정 '대기 때도 첫 박스 돌파는 평소 크기') 대기 때 크기: 모두 절반(원칙 그대로) · 첫 박스만 평소 크기 · 모두 평소 크기
+{ const wf = R.EV.filter((e) => e.mk === 'wait'), wf1 = wf.filter((e) => e.n === 1), W0 = R.W;
+  const yearly = (eq) => { const m = new Map(); let prev = eq[0][1]; for (const [d, v] of eq) { const y = d.slice(0, 4); if (!m.has(y)) m.set(y, { s: prev }); m.get(y).e = v; prev = v; } return new Map([...m].map(([y, o]) => [y, o.e / o.s - 1])); };
+  console.log(`\n== 5) 대기 때 크기 · 사는 후보 중 대기 ${wf.length}건(그중 첫 박스 ${wf1.length}건) ==`);
+  const yrsOf = (e) => e.map((x) => x.t + ' ' + x.day).join(' · ');
+  console.log('대기 때 첫 박스: ' + yrsOf(wf1) + ' / 대기 둘째 이후: ' + yrsOf(wf.filter((e) => e.n >= 2)));
+  const HW = [['대기 모두 절반', true], ['대기 첫 박스만 평소', 'notFirst'], ['대기 모두 평소', false]];
+  for (const [sn, so] of [['0.25% · 세금(1억)', { fee: 0.0025, tax: true }], ['0.25% · 세금 없음', { fee: 0.0025, tax: false }]]) {
+    console.log(`-- ${sn}` + ''.padEnd(26) + PER.map(([n]) => n.padEnd(24)).join(''));
+    for (const [swn, o] of [['종목 5 · 현금 · 안 갈아탐', { idle: 'cash', swap: 'none' }], ['종목 5 · 현금 · RS 가장 낮은 것', { idle: 'cash', swap: 'rsLow' }], ['종목 10 · 현금 · 안 갈아탐', { slots: 10, idle: 'cash', swap: 'none' }]])
+      for (const [hn, hw] of HW) console.log(`${swn} · ${hn}`.padEnd(44) + PER.map((p) => fm(sim(R, p, { ...so, ...o, halfWait: hw }))).join(''));
+  }
+  // 해마다: 첫 박스만 평소 − 모두 절반(종목 5 · 현금 · RS 가장 낮은 것, 0.25% · 세금)
+  const so = { fee: 0.0025, tax: true, idle: 'cash', swap: 'rsLow' };
+  const a = yearly(sim(R, PER[0], { ...so, halfWait: true }).eq), b = yearly(sim(R, PER[0], { ...so, halfWait: 'notFirst' }).eq);
+  const ys = [...a.keys()], diff = ys.map((y) => [y, b.get(y) - a.get(y)]).filter(([, d]) => Math.abs(d) > 0.0005);
+  console.log('해마다 첫 박스만 평소 − 모두 절반(차이 0.05%p 넘는 해): ' + diff.map(([y, d]) => `${y} ${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}%p`).join(' · '));
+  // 대기 때 첫 박스 건당(파는 규칙대로 끝까지): 대기 때 둘째 이후와 비교
+  const one = (xs) => { const r = xs.map((e) => W0.D[e.t][e.j].c / W0.D[e.t][e.i].c - 1); return `${xs.length}건 평균 ${P(mean(r))} 중앙 ${P(med(r))} 이김 ${Math.round(100 * r.filter((v) => v > 0).length / (r.length || 1))}%`; };
+  console.log(`건당(파는 규칙대로): 대기 첫 박스 ${one(wf1)} · 대기 둘째 이후 ${one(wf.filter((e) => e.n >= 2))} · 공격 첫 박스 ${one(R.EV.filter((e) => e.mk === 'go' && e.n === 1))} · 공격 둘째 이후 ${one(R.EV.filter((e) => e.mk === 'go' && e.n >= 2))}`); }
