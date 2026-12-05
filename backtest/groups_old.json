@@ -1,6 +1,6 @@
 {
  "note": "나스닥100에 있었다가 빠진 종목의 산업(backtest world(\"new\")용). 화면(index.html UNIVERSE)과 같은 20개 산업 + 단독. g = 쓰는 산업, alt = 다른 후보, why = 사업 논리, corr = 구성 기간 동안 QQQ를 뺀 일간 수익 상관(산업 종목들과 평균, tests/26-12-05_groups_old.js --write가 채움). status: draft = Claude 초안, ok = 사용자 확인",
- "status": "draft",
+ "status": "ok",
  "groups": {
   "AAL": {
    "g": "산업재·운송",
@@ -3405,5 +3405,6 @@
     ]
    }
   }
- }
+ },
+ "confirmed": "2026-12-05 사용자 확인(초안 그대로)"
 }
