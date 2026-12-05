@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-12-06 01:53</title>
+<title>추세 대시보드 v26-12-06 02:04</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -367,7 +367,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-06 01:53</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-06 02:04</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -888,8 +888,8 @@ const pctf = (x) => (x >= 0 ? "+" : "") + (x * 100).toFixed(1) + "%";
 //   팔로스루 데이 자체도 그 뒤를 맞히지 못함(92번 중 3분의 1 실패, 오닐 책과 같음) → 차트 배경으로만 표시
 const MARKET_ACT = {
   go: "주도 산업에 속하고 돌파하는 주도주를 계획한 비중으로 매수합니다. 손절선을 먼저 정합니다.",
-  wait: "주도 산업에 속하고 돌파하는 주도주를 절반의 비중으로 매수합니다. 보유는 손절선대로.",
-  stop: "새로 사지 않습니다. 보유는 손절선대로. 현금을 지킵니다.",
+  wait: "주도 산업에 속하고 돌파하는 주도주를 절반의 비중으로 매수합니다. 보유는 파는 규칙대로.",
+  stop: "새로 사지 않습니다. 200일선을 다시 넘은 주도주의 첫 박스 돌파만 평소 크기로. 보유는 파는 규칙대로.",
 };
 function analyzeMarket(d) {
   const n = d.length, cl = d.map((r) => r.c), ma200 = smaArr(cl, 200), L = n - 1, c = cl[L];
@@ -2123,6 +2123,17 @@ const stopTxt = (cl) => { const r = cl && cl.risk; if (!r) return ""; return " �
 // 단독 종목은 산업 조건을 면제(RS 80+면 통과): 1종목 산업 체제에서도 RS 80만 넘으면 자기 산업이 1위가 되어 같은 효과였음
 const LEAD_OK = (x) => (isSolo(x.t) || isLeadGroup(x.t)) && x.rs != null && x.rs >= RS_LEADER;
 const LEAD_WHY = (x) => (!isSolo(x.t) && !isLeadGroup(x.t) ? "주도 산업 밖" : "RS " + RS_LEADER + " 아래");
+// 방어 때 예외(2026-12-06 사용자 결정, 투자 원칙 ③): 200일선을 다시 넘은 종목의 첫 박스 돌파는 평소 크기로 삼. 시장 바닥에서 먼저 나오는 새 주도주일 수 있음.
+// 첫 박스 = 4층 파는 규칙과 같은 단순 박스(boxSeq). 돌파 중이면 오늘까지 센 돌파가 1개 이하, 형성 중이면 아직 0개(다음 돌파가 첫 박스).
+// 200일선 아래이거나 넘은 날이 데이터 밖이면 아님. 주도 산업 · RS 80+ · 2단계 조건은 평소와 같음. 50일선 눌림은 예외에 넣지 않음.
+// 근거: 방어 때 첫 베이스 돌파 63건 +19.6%(26-12-05_entry_timing.js, 앱 돌파 +4.3%) · RS 80+ · 주도 산업 36건을 계좌에 넣으면
+//   수익은 같거나 조금 낮음(연 −0.1%p에서 −1.7%p, 26-12-06_exit_by_base.js) → 건당은 좋고 계좌는 비슷
+const boxNow = (x) => { const bs = boxSeqOf(x); return bs[bs.length - 1]; };
+const firstBoxOk = (x, n) => { const z = boxNow(x); return !!(z && !z.under && !z.old && z.n <= n); };
+const firstBoxBreak = (x) => x.cls && x.cls.pos === "break" && !x.cls.chase && firstBoxOk(x, 1);
+const firstBoxNext = (x) => x.cls && x.cls.pos === "form" && firstBoxOk(x, 0);
+// 오늘 살 자리인가(시장 포함): 공격·대기 = 돌파 매수 범위 · 50일선 눌림, 방어 = 첫 박스 돌파만
+const buyNow = (x, ms) => { const k = buyKind(x); return ms === "go" || ms === "wait" ? k === "up" || k === "pb" : ms === "stop" && k === "up" && firstBoxBreak(x); };
 // 다음 할 일 (사는 쪽): 단계·위치와 1층 시장 판정(go 공격 · wait 대기 · stop 방어)에 맞춤
 function todoOf(x, ms) {
   const c = x.cls; if (!c) return "";
@@ -2133,11 +2144,16 @@ function todoOf(x, ms) {
     : mu("상장 초기 · 첫 베이스 돌파 관찰 (" + x.d.length + "/" + YOUNG_DAYS + "일)");
   if (c.rg.r !== 2) return mu(c.rg.r === 1 ? "사지 않음 · 2단계 전환 관찰" : c.rg.r === 3 ? "신규 매수 안 함 · 보유는 줄이기 검토" : "사지 않음 · 보유는 정리");
   if (c.pos === "out") return mu(c.state === "deep" ? "베이스 실패 · 새 베이스까지 제외" : "새 저점 확정(5% 반등)까지 제외");
-  const buyOk = (ms === "go" || ms === "wait") && LEAD_OK(x), notLead = (ms === "go" || ms === "wait") && !LEAD_OK(x), half = ms === "wait" ? "절반 비중 " : "", mw = LEAD_OK(x) ? "" : " · " + LEAD_WHY(x);
-  if (c.pos === "break" && !c.chase) return buyOk ? "<b>" + half + "매수 검토</b> · 돌파 거래량 확인" + stopTxt(c) + eN : notLead ? mu("사지 않음 · " + LEAD_WHY(x)) : mu("사지 않음 (" + MK + mw + ") · 회복 시 재검토");
+  const buyOk = (ms === "go" || ms === "wait") && LEAD_OK(x), notLead = (ms === "go" || ms === "wait") && !LEAD_OK(x), half = ms === "wait" ? "절반 비중 " : "";
+  const fb = ms === "stop" && LEAD_OK(x), mw = LEAD_OK(x) ? "" : " · " + LEAD_WHY(x);   // fb: 방어 중 첫 박스 예외 후보(주도 산업 · RS 80+)
+  if (c.pos === "break" && !c.chase) return buyOk ? "<b>" + half + "매수 검토</b> · 돌파 거래량 확인" + stopTxt(c) + eN
+    : fb && firstBoxBreak(x) ? "<b>매수 검토</b> · 방어 중 첫 박스 돌파 · 돌파 거래량 확인" + stopTxt(c) + eN
+    : notLead ? mu("사지 않음 · " + LEAD_WHY(x)) : mu("사지 않음 (" + MK + (fb ? " · 첫 박스 아님" : mw) + ") · 회복 시 재검토");
   if (pull50(x)) return buyOk ? "<b>50일선 눌림</b> · 반등 시 " + half + "매수 검토" + eN : notLead ? mu("50일선 지지 관찰 · " + LEAD_WHY(x)) : mu("50일선 지지 관찰 (" + MK + mw + ")");
   if (c.pos === "break") return mu("추격 금지 · 다음 베이스나 50일선 눌림 대기");
-  if (c.near) return buyOk ? "피벗 <b>" + c.pivot.toFixed(2) + "</b> 돌파 + 거래량 시 " + half + "매수" + stopTxt(c) + eN : notLead ? mu("관찰만 · " + LEAD_WHY(x)) : mu("관찰만 (" + MK + mw + ")");
+  if (c.near) return buyOk ? "피벗 <b>" + c.pivot.toFixed(2) + "</b> 돌파 + 거래량 시 " + half + "매수" + stopTxt(c) + eN
+    : fb && firstBoxNext(x) ? "피벗 <b>" + c.pivot.toFixed(2) + "</b> 돌파 + 거래량 시 매수 · 방어 중 첫 박스" + stopTxt(c) + eN
+    : notLead ? mu("관찰만 · " + LEAD_WHY(x)) : mu("관찰만 (" + MK + (fb ? " · 첫 박스 아님" : mw) + ")");
   return mu(c.state === "early" ? "베이스 완성 기다림 (" + c.days + "/" + BASE_MIN_DAYS + "일)" : "베이스 다지기 기다림");
 }
 // 다음 할 일 (보유): 언제 파나 · 파는 선 중 지금 가장 먼저 걸리는 선과 거리 · 산 박스 · 손익
@@ -2173,9 +2189,9 @@ function renderMine() {
   else {
     const list = HOLD.map(infoOf).filter((x) => x && x.cls);
     const nS = list.filter((x) => holdState(x).k === "sell").length, nT = list.filter((x) => holdState(x).k === "trim").length;
-    // 자리: 팔기 종목은 빼고 셈. 다 찼는데 살 자리 온 매수 후보(돌파 매수 범위 · 50일선 눌림, 시장 공격·대기)가 있으면 보유 중 RS가 가장 낮은 종목에 '갈아타기 참고'
+    // 자리: 팔기 종목은 빼고 셈. 다 찼는데 오늘 살 자리 온 매수 후보(buyNow: 공격·대기는 돌파 매수 범위 · 50일선 눌림, 방어는 첫 박스 돌파)가 있으면 보유 중 RS가 가장 낮은 종목에 '갈아타기 참고'
     const used = list.length - nS, keepL = list.filter((x) => holdState(x).k !== "sell");
-    const cands = ms === "go" || ms === "wait" ? Object.values(VIEW.info).filter((y) => y.cls && !HOLD.includes(y.t) && ["up", "pb"].includes(buyKind(y))).sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0)) : [];
+    const cands = Object.values(VIEW.info).filter((y) => y.cls && !HOLD.includes(y.t) && buyNow(y, ms)).sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0));
     const sx = used >= HOLD_SLOTS && cands.length && keepL.length ? keepL.reduce((a, x) => ((x.rs ?? -1) < (a.rs ?? -1) ? x : a)) : null;
     SWAP_T = sx ? sx.t : null;
     const slot = "자리 " + used + "/" + HOLD_SLOTS + (sx ? " 찼음 · 살 자리 온 매수 후보 " + cands.slice(0, 3).map((y) => y.t + " RS " + (y.rs ?? "-")).join(" · ") + (cands.length > 3 ? " 외 " + (cands.length - 3) : "") +
@@ -2744,9 +2760,11 @@ const VIEW_OPTS = {
   buy: { empty: "지금 매수 후보가 없습니다.", sections: (L) => {
     const vb = (a, b) => (b.vpb ? 1 : 0) - (a.vpb ? 1 : 0);   // 매물대 베이스 먼저(주도 산업 · RS 80+ 안에서 13건 +21.7%, 이긴 비율 77%)
     const g = (k) => L.filter((x) => buyKind(x) === k);
-    return [{ key: "up", label: "돌파 · 매수 범위", items: g("up").sort((a, b) => vb(a, b) || buyDist(a) - buyDist(b)), note: "매물대 베이스 먼저 · 피벗에 가까운 순" },
+    // 시장 방어 중에는 살 수 있는 첫 박스(돌파 · 다음 돌파가 첫 박스인 임박)를 묶음 맨 앞에
+    const st = MARKET_STATE && MARKET_STATE.cls === "stop", fbv = (f) => (a, b) => (st ? (f(b) ? 1 : 0) - (f(a) ? 1 : 0) : 0), fn = st ? "방어 중엔 첫 박스 먼저 · " : "";
+    return [{ key: "up", label: "돌파 · 매수 범위", items: g("up").sort((a, b) => fbv(firstBoxBreak)(a, b) || vb(a, b) || buyDist(a) - buyDist(b)), note: fn + "매물대 베이스 먼저 · 피벗에 가까운 순" },
             { key: "pb", label: "50일선 눌림", items: g("pb").sort((a, b) => vb(a, b) || (a.dist50 ?? 9) - (b.dist50 ?? 9)), note: "매물대 베이스 먼저 · 50일선에 가까운 순" },
-            { key: "dn", label: "형성 · 임박 (돌파 대기)", items: g("dn").sort((a, b) => vb(a, b) || buyDist(b) - buyDist(a)), note: "매물대 베이스 먼저 · 피벗에 가까운 순" }].filter((z) => z.items.length);
+            { key: "dn", label: "형성 · 임박 (돌파 대기)", items: g("dn").sort((a, b) => fbv(firstBoxNext)(a, b) || vb(a, b) || buyDist(b) - buyDist(a)), note: fn + "매물대 베이스 먼저 · 피벗에 가까운 순" }].filter((z) => z.items.length);
   } },
   lead: { sections: (L) => {
     const by = {}; L.forEach((x) => (by[orderOf(x.cls)] = by[orderOf(x.cls)] || []).push(x));
@@ -3101,7 +3119,7 @@ function buildHelp() {
 <b>2층 산업</b> → 주도 산업은 어디인가?<br>
 <b>3층 종목</b> → 무엇을 살까? (매수 후보 · 주도주 · 전체)<br>
 <b>4층 내 종목</b> → 보유는 언제 파나, 관심은 언제 사나?</div>
-<p>신호등이 <b>방어</b>면 좋은 차트가 있어도 새로 사지 않고, <b>대기</b>면 주도 산업 안 돌파만 평소 절반 비중으로 삽니다. 사는 것은 <b>주도 산업의 주도주</b>(2단계 상승기 · RS ${RS_LEADER} 이상)가 <b>돌파(매수 범위)</b> · <b>50일선 눌림</b> · <b>형성(임박)</b>일 때만입니다.</p>
+<p>신호등이 <b>방어</b>면 좋은 차트가 있어도 새로 사지 않고(200일선을 다시 넘은 주도주의 첫 박스 돌파만 예외), <b>대기</b>면 주도 산업 안 돌파만 평소 절반 비중으로 삽니다. 사는 것은 <b>주도 산업의 주도주</b>(2단계 상승기 · RS ${RS_LEADER} 이상)가 <b>돌파(매수 범위)</b> · <b>50일선 눌림</b> · <b>형성(임박)</b>일 때만입니다.</p>
 <p>매일 아침: ① 고정 바의 판정과 <b>★★ 보유의 팔기 · 정리 수</b> → ② 2층 표의 <b>주도 산업</b>(왼쪽 굵은 줄) → ③ 3층 <b>매수 후보</b>(주도 산업의 주도주)와 4층 ★ 관심 종목의 차트.</p>
 <p>제목 옆 <b>?</b> 버튼을 누르면 그 층 설명으로 바로 옵니다. 종목 줄을 누르면 일봉 차트를 크게 봅니다.</p>
 
@@ -3109,7 +3127,9 @@ function buildHelp() {
 <table>
 <tr><td>${pill("go", "공격")}</td><td>아래 조건 셋이 모두 초록. 매수 후보가 피벗을 돌파하면 손절선을 정하고 삽니다.</td></tr>
 <tr><td>${pill("wait", "대기")}</td><td>200일선 위이고 선도 내려가지 않지만, QQQ 종가가 <b>52주 최고 종가에서 ${P(CORR_52W)} 넘게</b> 빠짐(보통보다 깊은 조정). 새 매수는 <b>주도 산업 안 돌파만, 평소 절반 비중</b>. 보유는 손절선대로.</td></tr>
-<tr><td>${pill("stop", "방어")}</td><td>QQQ가 <b>200일선 아래</b>이거나 <b>200일선이 내려가는 중</b>(20일 −${P(RG_FLAT)} 넘게). 새로 사지 않고 현금을 지킵니다. 보유는 손절선대로.</td></tr>
+<tr><td>${pill("stop", "방어")}</td><td>QQQ가 <b>200일선 아래</b>이거나 <b>200일선이 내려가는 중</b>(20일 −${P(RG_FLAT)} 넘게). 새로 사지 않고 현금을 지킵니다. 보유는 파는 규칙대로(4층).<br>
+<b>예외</b>(2026-12-06): 200일선을 다시 넘은 주도주의 <b>첫 박스 돌파</b>는 방어여도 평소 크기로 삽니다. 시장 바닥에서 먼저 나오는 새 주도주일 수 있기 때문입니다. 주도 산업 · RS ${RS_LEADER}+ · 2단계 · 돌파 매수 범위 조건은 평소와 같고, 50일선 눌림은 예외에 넣지 않습니다. 박스는 4층 파는 규칙과 같은 방식으로 셉니다(종가가 200일선을 넘은 뒤 최고가를 ${BASE_MIN_DAYS}거래일 넘게 지나 종가로 넘으면 돌파 하나, 200일선 아래면 처음부터).<br>
+<b>근거</b>(실제 나스닥100 구성 2007-2026): 방어 때 첫 박스 돌파 63건은 평균 +19.6%(앱 돌파 전체 +4.3%)로 건당 좋았습니다. 다만 주도 산업 · RS ${RS_LEADER}+ 조건을 붙인 36건을 계좌에 넣어도 연 수익은 같거나 조금 낮았습니다(−0.1%p에서 −1.7%p). 건이 적어 계좌를 바꾸지는 못하니, 바닥의 새 주도주를 놓치지 않는 장치로 봅니다.</td></tr>
 </table>
 <p><b>상자 안 조건 셋</b>(초록 = 통과, 빨강 = 걸림): ① 200일선 위 / 아래 ② 200일선 상승 중 · 평평 / 하락 중(20일 변화, ±${P(RG_FLAT)} 안은 평평) ③ 상승 추세 / 조정 중(52주 최고 종가 대비, −${P(CORR_52W)} 기준). <b>바뀌는 때</b>는 지금 판정이 다른 판정으로 바뀌는 QQQ 종가입니다. 매일 이 가격만 보면 됩니다.</p>
 <p><b>근거</b>(41년 시험: 나스닥 종합 1985-2026 · 나스닥100 1986-2026 · QQQ 1999-2026. 판정대로 지수를 들고 아니면 현금, 이자·배당은 넣지 않음). 나스닥100 기준:</p>
@@ -3219,7 +3239,7 @@ function buildHelp() {
 <tr><td>1년 등락</td><td>1년(252거래일) 전 종가 대비 지금 등락률. 주도주 사이에서 1년 동안 많이 오른 위 3분의 1이 아래 3분의 1보다 다음 60일 +11.8% 나았습니다(4주 등락으로 나누면 +5.2%). 주도주는 이미 많이 오른 종목이라는 뜻입니다.</td></tr>
 <tr><td>비중</td><td>나스닥100(QQQ) 안에서 그 종목이 차지하는 비중(%). <b>작은 주도주</b>인지 보는 칸입니다. 2단계 · RS ${RS_LEADER}+ 종목 중 비중이 작은 3분의 1이 큰 3분의 1보다 다음 60일 +9.8% 나았습니다(2023년만 반대). 지수 안에서 큰 종목이 작은 주도주보다 덜 오르기 때문입니다.</td></tr>
 <tr><td>매출 · PSR</td><td>최근 분기 매출 전년 대비(YoY)와 PSR. 아래 작은 숫자는 직전 분기와의 차이입니다. 자세한 뜻은 아래 <a href="#h-fund">매출 성장·PSR</a>.</td></tr>
-<tr><td>다음 할 일</td><td>단계·위치, <b>1층 신호등</b>, <b>2층 주도 산업</b>을 함께 보고 정합니다. 주도 산업의 주도주(RS ${RS_LEADER}+)이고 시장이 <b>공격</b>이면 "매수 검토", "돌파 + 거래량 시 매수"가, <b>대기</b>면 같은 자리에 "절반 비중"이 붙습니다. 주도 산업 밖이거나 RS ${RS_LEADER} 아래면 "사지 않음 · 주도 산업 밖"처럼 이유를 적고, <b>방어</b>면 관찰만입니다(방어일 때도 빠진 조건을 괄호에 함께, 예: "관찰만 (시장 방어 · 주도 산업 밖)"). 실적이 ${EARN_WARN_DAYS}일 안이면 "실적 지난 뒤"를 덧붙입니다. 넘치면 마우스를 올려 봅니다.</td></tr>
+<tr><td>다음 할 일</td><td>단계·위치, <b>1층 신호등</b>, <b>2층 주도 산업</b>을 함께 보고 정합니다. 주도 산업의 주도주(RS ${RS_LEADER}+)이고 시장이 <b>공격</b>이면 "매수 검토", "돌파 + 거래량 시 매수"가, <b>대기</b>면 같은 자리에 "절반 비중"이 붙습니다. 주도 산업 밖이거나 RS ${RS_LEADER} 아래면 "사지 않음 · 주도 산업 밖"처럼 이유를 적고, <b>방어</b>면 관찰만입니다(방어일 때도 빠진 조건을 괄호에 함께, 예: "관찰만 (시장 방어 · 주도 산업 밖)", 둘째 박스부터는 "첫 박스 아님"). 방어여도 200일선을 다시 넘은 주도주의 첫 박스 돌파는 "매수 검토 · 방어 중 첫 박스 돌파", 다음 돌파가 첫 박스인 임박은 "돌파 + 거래량 시 매수 · 방어 중 첫 박스"이고, 매수 후보 보기에서 묶음 맨 앞에 놓습니다. 실적이 ${EARN_WARN_DAYS}일 안이면 "실적 지난 뒤"를 덧붙입니다. 넘치면 마우스를 올려 봅니다.</td></tr>
 <tr><td>손절 −n%</td><td>"다음 할 일"에 붙는 <b>손절 거리</b>. 진입가(피벗, 돌파 중이면 지금 가격)에서 손절선까지 몇 % 내려가나입니다. 손절선은 <b>마지막 수축(마지막 조용한 구간, 없으면 마지막 눌림)의 저점 바로 아래</b>입니다. 미너비니는 손절 절대 상한을 ${P(STOP_MAX)}로 봅니다. 저점이 더 멀면 ${P(STOP_MAX)}로 묶고 "구조상 더 넓음"을 주황으로 표시합니다. 규칙으로 찾은 근사치이니 실제 손절가는 차트로 정하세요.</td></tr>
 </table>
 
