@@ -34,14 +34,16 @@ function appExit(W, S, t, i0, { max = 250, trail = true, extra = null } = {}) {
 }
 
 // trades: [{ t, day, rs, j }] (j = 파는 날의 종목 일봉 번호). cashRate(day) 를 주면 현금에 그날 이자(연 % ÷ 252)
-function portfolio(W, trades, { slots = 10, cost = 0.005, cashRate = null, from = null } = {}) {
+// cashRet(qi) 를 주면 빈 자리 현금이 그날(W.Q[qi-1] → W.Q[qi]) 그 수익을 냄(예: 1층 판정대로 QQQ), cashRate보다 먼저
+function portfolio(W, trades, { slots = 10, cost = 0.005, cashRate = null, cashRet = null, from = null } = {}) {
   const T = [...trades].sort((a, b) => a.day.localeCompare(b.day) || (b.rs || 0) - (a.rs || 0));
   const fee = 1 - cost / 2;
   let cash = 1, held = [], eq = [], peak = 1, mdd = 0, inv = 0, nT = 0, ti = 0;
   const q0 = from ? W.Q.findIndex((r) => r.t >= from) : W.qi0;
   for (let qi = q0; qi <= W.qi1; qi++) {
     const day = W.Q[qi].t;
-    if (cashRate && qi > q0) cash *= 1 + (cashRate(day) || 0) / 100 / 252;
+    if (cashRet && qi > q0) cash *= 1 + (cashRet(qi) || 0);
+    else if (cashRate && qi > q0) cash *= 1 + (cashRate(day) || 0) / 100 / 252;
     held = held.filter((h) => { const i = W.idx[h.t][day]; if (i != null) h.last = W.D[h.t][i].c; if (i != null && i >= h.j) { cash += h.sh * h.last * fee; return false; } return true; });
     let val = cash + held.reduce((s, h) => s + h.sh * h.last, 0);
     while (ti < T.length && T[ti].day < day) ti++;
