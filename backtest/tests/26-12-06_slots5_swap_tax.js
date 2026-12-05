@@ -123,6 +123,10 @@ function sim(R, per, o) {
   return { cagr: Math.pow(fin, 1 / yrs) - 1, mdd: s.mdd, buy: nBuy / yrs, swap: nSwap / yrs, full: nFull / yrs, taxK: paidTax / fin, feeK: paidFee / fin, eq };
 }
 
+// 다른 시험이 run · sim을 빌려 씀(26-12-06_entry_ma200_gap.js)
+module.exports = { run, sim };
+if (require.main !== module) return;
+
 const R = run(world('new'));
 const PER = [['전체 07-26', null, null], ['07-2018', null, '2018-12-31'], ['2019-26', '2019-01-01', null]];
 const fm = (s) => `${P(s.cagr)}·${P(s.mdd)} (${(s.cagr / -s.mdd).toFixed(2)})`.padEnd(24);
