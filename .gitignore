@@ -1,3 +1,5 @@
 backtest/events.json
 backtest/stages.json
 .claude/
+backtest/data/
+backtest/out/
