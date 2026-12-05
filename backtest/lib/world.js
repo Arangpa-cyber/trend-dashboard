@@ -2,11 +2,13 @@
 //   world('old')  backtest/prices.json.gz = 지금 100종목, 2020-02부터 2026-11-13까지(12월 이전 시험 재현용, 생존 종목만)
 //   world('new')  backtest/data/ = 그날 실제 나스닥100 구성(2007-02부터), 2004년부터 일봉
 //   옵션: { from: 'yyyy-mm-dd', to: 'yyyy-mm-dd', NS: 그날까지 볼 일봉 수(기본 470, 예전 시험과 같음) }
-// 산업(grpOf)은 지금 UNIVERSE 종목만 있음. 옛 종목은 null → 주도 산업 조건을 쓰는 시험은 world.grpKnown(t)로 확인
+// 산업(grpOf): 지금 종목은 index.html UNIVERSE, new의 옛 종목(지금은 나스닥100 밖)은 backtest/groups_old.json
+//   (사업 논리 + 시장 뺀 상관, tests/26-12-05_groups_old.js). groupsOld: false면 옛 종목 산업을 안 씀(예전처럼 null)
 const fs = require('fs'), zlib = require('zlib'), path = require('path');
 const B = require('./data.js');
 const ROOT = path.join(__dirname, '..', '..');
-let APP = null;
+let APP = null, GOLD = null;
+const groupsOld = () => GOLD || (GOLD = JSON.parse(fs.readFileSync(path.join(ROOT, 'backtest', 'groups_old.json'), 'utf8')));
 const app = () => APP || (APP = require('../app.js')(path.join(ROOT, 'index.html')));
 
 function world(name = 'old', opt = {}) {
@@ -27,6 +29,7 @@ function world(name = 'old', opt = {}) {
     for (const t of Object.keys(S)) D[t] = B.toD(S[t]);
     Q = B.toD(B.market().series.QQQ);
     A.UNIVERSE.forEach(([g, it]) => it.forEach(([t]) => { if (D[t]) grpOf[t] = g; }));
+    if (opt.groupsOld !== false) for (const [t, o] of Object.entries(groupsOld().groups)) if (D[t] && grpOf[t] == null) grpOf[t] = o.g;
     TK = Object.keys(M.periods).filter((t) => D[t] && !M.dual[t]);
     isMem = B.isMember;
     src = 'backtest/data/ (스냅샷 ' + B.stocks().snapshot + ')';
@@ -34,7 +37,8 @@ function world(name = 'old', opt = {}) {
 
   const qIdx = {}; Q.forEach((r, i) => (qIdx[r.t] = i));
   const idx = {}; for (const t of TK) { idx[t] = {}; D[t].forEach((r, i) => (idx[t][r.t] = i)); }
-  const GS = []; A.UNIVERSE.forEach(([g, it]) => { if (g !== A.SOLO_G) GS.push({ g, ts: it.map(([t]) => t).filter((t) => grpOf[t]) }); });
+  // 산업 순서 = UNIVERSE 순서(동률일 때 앞 산업이 이기지 않게 앱도 평균 RS로 가름), 종목 = 그 산업으로 정한 모든 종목
+  const GS = []; A.UNIVERSE.forEach(([g]) => { if (g !== A.SOLO_G) GS.push({ g, ts: Object.keys(grpOf).filter((t) => grpOf[t] === g) }); });
   // 시험 기간: old는 예전 시험과 같게 Q[NS]부터, new는 구성 기록 시작(2007-02-01)부터
   const first = opt.from || (name === 'old' ? Q[NS].t : B.members().from);
   let qi0 = Q.findIndex((r) => r.t >= first); if (qi0 < 0) qi0 = Q.length;
@@ -46,4 +50,4 @@ function world(name = 'old', opt = {}) {
   };
 }
 
-module.exports = { world, app };
+module.exports = { world, app, groupsOld };

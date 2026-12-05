@@ -1,19 +1,20 @@
 // 새 데이터 확인: 같은 틀을 두 데이터에 돌림
 // ① 같은 5년(2021-12-21부터 2026-11-13까지): 지금 100종목(생존 종목만) 대 그날 실제 나스닥100 구성
 // ② 새 데이터 2007-02부터: 해마다 (판단은 4단계에서. 여기서는 틀이 긴 기간에서 도는지와 대략의 모양만)
-// 상태 = 2단계 · RS 80+ · 시장 공격·대기. 주도 산업 조건은 뺌(옛 종목은 산업을 아직 안 정함)
+// 상태 = 2단계 · RS 80+ · 시장 공격·대기. 주도 산업 조건은 뺌(이 시험 때는 옛 종목 산업을 아직 안 정함, 다시 돌려도 숫자 같음)
 // node backtest/tests/26-12-05_new_vs_old.js
 const { world } = require('../lib/world.js');
 const { state } = require('../lib/state.js');
 const { fixed, vsQ } = require('../lib/sim.js');
 const { line, byYear, halves, P } = require('../lib/stats.js');
 const B = require('../lib/data.js');
+const CUR = new Set(require('../lib/world.js').app().UNIVERSE.flatMap(([, it]) => it.map(([t]) => t)));   // 지금 나스닥100(UNIVERSE)
 
 function collect(W) {
   const S = state(W), EV = { BO: [], ANY: [] };
   S.scan((x) => {
     if (!(x.r === 2 && x.rs != null && x.rs >= 80 && x.mkOk)) return;
-    const c = x.d[x.i].c, ev = { t: x.t, day: x.day, tr: fixed(x.d, x.i), f60: vsQ(W, x.d, x.i, 60), cur: W.grpKnown(x.t), mem: B.isMember(x.t, x.day) };
+    const c = x.d[x.i].c, ev = { t: x.t, day: x.day, tr: fixed(x.d, x.i), f60: vsQ(W, x.d, x.i, 60), cur: CUR.has(x.t), mem: B.isMember(x.t, x.day) };
     if (x.isBO && c <= x.bo.top * 1.05) EV.BO.push(ev);
     EV.ANY.push(ev);
   });
