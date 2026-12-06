@@ -36,8 +36,10 @@ const qRet = (a, b) => { if (!QA.has(a) || !QA.has(b)) return { px: 0, dv: 0 }; 
 if (!QC.size || QC.get(QD[300].t) !== QD[300].c) throw new Error('QQQ 종가 열 확인');
 
 // 사는 때 · 파는 때(26-12-06_exit_by_base.js와 같음)
-function run(W) {
-  const S = state(W), A = W.A, d0 = W.Q[W.qi0].t, d1 = W.Q[W.qi1].t, EV = [], M200 = {};
+function run(W, o = {}) {
+  const S = state(W), A = W.A;
+  if (o.mk) S.MK = W.Q.map((q) => o.mk(q.t));   // 1층 판정을 바꿔 시험(26-12-06_l1_options.js)
+  const d0 = W.Q[W.qi0].t, d1 = W.Q[W.qi1].t, EV = [], M200 = {};
   for (const t of W.TK) {
     const d = W.D[t], cl = d.map((r) => r.c), m200 = A.smaArr(cl, 200); M200[t] = m200;
     let below = 0, seg = null;
@@ -124,7 +126,7 @@ function sim(R, per, o) {
 }
 
 // 다른 시험이 run · sim을 빌려 씀(26-12-06_entry_ma200_gap.js)
-module.exports = { run, sim };
+module.exports = { run, sim, WG };   // WG = 날마다 1층 QQQ 비중(다른 판정으로 바꿔 넣을 수 있게 내보냄)
 if (require.main !== module) return;
 
 const R = run(world('new'));
