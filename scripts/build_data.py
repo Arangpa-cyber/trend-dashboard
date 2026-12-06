@@ -7,10 +7,10 @@
 - 시작 시각: 예약은 00:30 UTC. 미국 동부 20:15(시간외 거래 마감 15분 뒤)보다 일찍 시작했으면 그때까지 기다립니다.
   (겨울에는 00:30 UTC가 동부 19:30이라 시간외 거래가 아직 진행 중)
 - 시장 지표는 index.html의 MARKET(2026-11-19부터 QQQ 하나, 1층 판정이 QQQ만 씀).
-- 거래량 확정 확인(팔로스루 데이용): 시장 지표(QQQ)는 맨 처음에 받고, 종목을 다 받은 뒤(약 15분 뒤) 다시 받아 마지막 날 거래량을 비교합니다.
-  1% 넘게 다르거나 최근 20일 평균의 25%도 안 되면 15분 뒤 또 받아, 두 번 연속 같아질 때까지 최대 4번 확인합니다.
-  끝까지 안 맞으면 '잠정'으로 보고 data.json의 partial에 적습니다(화면은 그날 분산일·팔로스루 판정을 보류).
-  (2026-11-02 QQQ 거래량이 79만 주로 들어온 일, 2026-11-05 QQQ 거래량이 동부 21시 넘어서도 바뀐 일 이후 추가)
+- 거래량: 시장 지표(QQQ)는 종목을 다 받은 뒤 맨 마지막에 받습니다(약 15분 더 쌓인 거래량).
+  예전에는 처음과 끝에 두 번 받아 비교하고 안 맞으면 15분 간격으로 최대 4번 다시 받았지만(반영이 최대 45분 늦어짐),
+  2026-12-06 1층 판정이 종가만 쓰게 되고 팔로스루 데이를 지워 거래량은 차트 막대에만 쓰이므로 다시 받기를 뺌(사용자 요청).
+  이상값(20일 평균의 25% 미만 등)은 아래 교차 확인의 이상값 검사가 '잠정'(partial)으로 적고, 화면은 그날 거래량 막대를 회색으로.
 - 거래량 교차 확인: 시장 지표는 Nasdaq 일별 시세로 최근 5거래일 거래량을 한 번 더 맞춰 봅니다.
   두 출처가 평소엔 맞는데(5일 중앙값 비율 0.85-1.15) 어느 날만 15% 넘게 다르면 그날은 Nasdaq 값으로 바로잡고 fixed에 적습니다.
   그다음 최근 5거래일 모두 이상값 검사: 20일 평균의 25% 미만이거나, 4배 넘는데 그날 등락이 2% 안쪽이면 '잠정'.
@@ -74,7 +74,6 @@ KEY = os.environ.get("TWELVE_DATA_KEY", "").strip()
 GAP = 8.0  # 초. 무료 키 분당 8회
 NY = ZoneInfo("America/New_York")
 SETTLE_NY = dt.time(20, 15)   # 시간외 거래(20:00) 마감 15분 뒤부터 받기
-RECHECK_ROUNDS, RECHECK_GAP = 4, 15 * 60   # 거래량이 안 맞으면 15분 간격으로 최대 4번 다시 확인
 
 
 def wait_for_settle():
@@ -756,7 +755,7 @@ def main():
     wait_for_settle()
 
     series, failed = {}, []
-    symbols = MARKET + ALL
+    symbols = ALL + MARKET      # 시장 지표(QQQ)는 맨 마지막: 거래량이 가장 오래 쌓인 값(다시 받기 없음, 2026-12-06)
     print(f"시세 받기: {len(symbols)}종목 (약 {len(symbols) * GAP / 60:.0f}분)", flush=True)
     for i, s in enumerate(symbols, 1):
         t0 = time.time()
@@ -773,35 +772,7 @@ def main():
     if "QQQ" not in series:
         sys.exit("QQQ를 받지 못해 data.json을 갱신하지 않습니다.")
 
-    # 거래량 확정 확인: 시장 지표를 다시 받아 마지막 날 거래량 비교. 안 맞는 것만 15분 간격으로 최대 4번
-    pending = [s for s in MARKET if s not in failed and s in series]
-    partial = {}
-    for rnd in range(1, RECHECK_ROUNDS + 1):
-        t_round = time.time()
-        partial, still = {}, []
-        for s in pending:
-            again = fetch_series(s, DAYS_MARKET)
-            time.sleep(GAP)
-            first = series[s]
-            if again:
-                series[s] = again
-            rows = series[s]
-            last = rows[-1]
-            avg = sum(r[4] for r in rows[-21:-1]) / 20 if len(rows) > 21 else 0
-            changed = (not again) or (first[-1][0] == last[0] and abs(first[-1][4] - last[4]) > max(1, last[4]) * 0.01)
-            tiny = avg > 0 and last[4] < avg * 0.25
-            if changed or tiny:
-                partial[s] = last[0]
-                still.append(s)
-                print(f"  [{rnd}차] {s} {last[0]} 거래량 아직 안 맞음: {first[-1][4]:,} → {last[4]:,} (20일 평균 {avg:,.0f})", flush=True)
-        if not still:
-            print(f"  거래량 확정 ({rnd}차 확인)", flush=True)
-            break
-        pending = still
-        if rnd < RECHECK_ROUNDS:
-            time.sleep(max(0.0, RECHECK_GAP - (time.time() - t_round)))
-
-    partial = {s: [d] for s, d in partial.items()}      # 날짜 목록으로 (여러 날이 잠정일 수 있음)
+    partial = {}                                        # 잠정(의심값) 날짜 목록: 아래 교차 확인의 이상값 검사가 채움
     print("거래량 교차 확인 (Nasdaq)", flush=True)
     fixed = crosscheck_volumes(series, partial)
     # QQQ 비중: Alpha Vantage 보유 종목 → (막히면) Nasdaq → 전날 값
