@@ -19,7 +19,7 @@ function collect(W) {
     if (x.isBO) {
       p50[t] = false;
       const top = x.bo.top, dd = d.slice(Math.max(0, i + 1 - W.NS), i + 1), rs20 = (S.RSd[qi - 20] || {})[t];
-      const e = { ...base, inR: c <= top * 1.05, vr: A.breakVol(dd, top), runup: cls.runup, rsUp: rs != null && rs20 != null ? rs > rs20 : null, vpb: null };
+      const e = { ...base, inR: c <= top * 1.05, vr: A.breakVol(dd, top, 50), runup: cls.runup, rsUp: rs != null && rs20 != null ? rs > rs20 : null, vpb: null };
       if (rs != null && rs >= 80 && x.mkOk && e.inR) { const nf = S.info(t, i); e.vpb = !!A.vpBaseOf({ cls: nf.cls, lp: nf.lp, d: dd }); }
       BO.push(e); return;
     }
