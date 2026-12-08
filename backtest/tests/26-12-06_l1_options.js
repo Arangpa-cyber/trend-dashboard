@@ -4,13 +4,14 @@
 //   래치+기울기 방어 = 200일선 20일 −1%↓만(200일선 아래는 방어 조건 아님) · 대기 = 래치
 // 보는 것: ① QQQ 판정이 날마다 어떻게 나뉘나(공격·대기·방어 날 비율, 바뀜) ② QQQ 1층만 계좌 ③ 3층 종목 계좌(12-06 규칙: 자리 5개 · 빈 자리 현금 ·
 //   RS 80+ · 주도 산업 · 박스 돌파 · 방어 때 첫 박스 · 대기 때 첫 박스는 평소 크기 · 12-06 파는 규칙)를 1층만 바꿔 다시 ④ 장면별 판정(설명 페이지용 JSON)
-// node backtest/tests/26-12-06_l1_options.js [--json 경로]
+// node backtest/tests/26-12-06_l1_options.js [--json 경로] [--exit 6]   (--exit = 래치 끄는 기준 %, 기본 5 = 12-06 시험, 26-12-08 사용자 결정으로 앱은 6)
 const { world } = require('../lib/world.js');
 const { P, cagrMdd } = require('../lib/stats.js');
 const SSS = require('./26-12-06_sell_short_sign.js');
 const ACC = require('./26-12-06_slots5_swap_tax.js');
 const B = require('../lib/data.js');
 
+const EXIT = process.argv.includes('--exit') ? +process.argv[process.argv.indexOf('--exit') + 1] / 100 : 0.05;
 const OPT = [['keep', '그대로'], ['latch', '래치만'], ['slope', '래치 + 200일선 아래 빼기']];
 // 판정 배열(0 공격 · 1 대기 · 2 방어), 앱 analyzeMarket과 같은 부등호(위 = 종가 > 200일선, 하락 = 기울기 ≤ −1%, 깊음 = 종가 ≤ 고점 × 0.88)
 function judge(S, kind) {
@@ -18,7 +19,7 @@ function judge(S, kind) {
   for (let i = 0; i < n; i++) {
     if (i < 220 || S.s200[i] == null || S.sl200[i] == null) continue;
     const above = S.c[i] > S.s200[i], falling = S.sl200[i] <= -0.01, deep = S.c[i] <= S.hi[i] * 0.88;
-    if (!lat && deep) lat = 1; else if (lat && S.dd[i] > -0.05) lat = 0;
+    if (!lat && deep) lat = 1; else if (lat && S.dd[i] > -EXIT) lat = 0;
     const stop = kind === 'slope' ? falling : !above || falling;
     const wait = kind === 'keep' ? deep : lat === 1;
     out[i] = stop ? 2 : wait ? 1 : 0;

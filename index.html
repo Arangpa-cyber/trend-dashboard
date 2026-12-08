@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-12-06 20:45</title>
+<title>추세 대시보드 v26-12-08 09:13</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -368,7 +368,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-06 20:45</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-08 09:13</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -393,7 +393,7 @@
   <div class="card">
     <div id="marketChart"><div class="placeholder">QQQ 데이터를 기다리는 중</div></div>
     <div class="legend"><i style="color:#0d9488">━</i> 50 SMA &nbsp; <i style="color:#7c3aed">━</i> 200 SMA &nbsp; <i style="color:#7c3aed">━</i> 거래량 200 SMA &nbsp;
-      <i style="color:#f59e0b">┅</i> 52주 고점 −12%(아래면 대기) &nbsp; <span id="mkExitLg" hidden><i style="color:#f59e0b">┈</i> −5%(위면 대기 끝) &nbsp; </span><span id="mkMuLg" hidden><i style="background:rgba(220,38,38,0.24);color:transparent;padding:0 5px">■</i> 매수 <i style="background:rgba(29,78,216,0.22);color:transparent;padding:0 5px">■</i> 매도 &nbsp; </span><i style="color:var(--memo)">●</i> 메모(봉을 누르면 쓰기)</div>
+      <i style="color:#f59e0b">┅</i> 52주 고점 −12%(아래면 대기) &nbsp; <span id="mkExitLg" hidden><i style="color:#f59e0b">┈</i> −6%(위면 대기 끝) &nbsp; </span><span id="mkMuLg" hidden><i style="background:rgba(220,38,38,0.24);color:transparent;padding:0 5px">■</i> 매수 <i style="background:rgba(29,78,216,0.22);color:transparent;padding:0 5px">■</i> 매도 &nbsp; </span><i style="color:var(--memo)">●</i> 메모(봉을 누르면 쓰기)</div>
   </div>
 
   <!-- 2층 산업: 돈이 어디로 가나 -->
@@ -481,7 +481,7 @@ const SHOW_DAYS = 126;              // 일봉 차트 표시: 6개월
 const SHOW_DAYS_MARKET = 252;       // 1층 QQQ 일봉 차트 표시: 1년
 const SHOW_DAYS_STOCK = 252;        // 종목 일봉 차트 표시: 1년
 const CORR_52W = 0.12;              // 1층 대기 켜기: QQQ 종가가 52주 최고 종가에서 12% 넘게 빠지면(오닐: 상승장의 보통 조정은 8-12%)
-const CORR_EXIT = 0.05;             // 1층 대기 끄기(래치, 2026-12-06): 한 번 켜지면 종가가 52주 최고 종가 −5% 안으로 돌아와야 꺼짐
+const CORR_EXIT = 0.06;             // 1층 대기 끄기(래치, 2026-12-06): 한 번 켜지면 종가가 52주 최고 종가 −6% 안으로 돌아와야 꺼짐(26-12-08 −5%에서 바꿈: −12%의 절반, −4%에서 −8%까지 결과 평평)
 const BASE_MIN_DAYS = 15;           // 베이스 최소 기간: 3주(미너비니 VCP 최소)
 const BASE_LOOKBACK_D = 130, BASE_MAX_DEPTH = 0.35;   // 고점을 찾는 기간 26주 · 베이스 깊이 상한
 const SWING_PCT = 0.05;             // 스윙 인정 기준: 고점에서 5% 이상 내려갔다 5% 이상 반등해야 눌림(T) 하나
@@ -880,7 +880,7 @@ const pctf = (x) => (x >= 0 ? "+" : "") + (x * 100).toFixed(1) + "%";
 
 // ═════ 1층 시장 판정 (2026-11-19) ═════
 // 2026-12-06 바꿈(사용자 결정, backtest/tests/26-12-06_sell_short_sign.js · 26-12-06_l1_options.js):
-// 방어 = QQQ 200일선 하락 중(20일 −1% 넘게)만 · 대기 = 52주 최고 종가 −12%에 켜고 −5% 안으로 돌아오면 끔(래치) · 공격 = 그 밖(200일선 아래여도)
+// 방어 = QQQ 200일선 하락 중(20일 −1% 넘게)만 · 대기 = 52주 최고 종가 −12%에 켜고 −6% 안으로 돌아오면 끔(래치) · 공격 = 그 밖(200일선 아래여도)
 //   나스닥100 41년(현금 이자 · 수수료 0.1%) +12.3%·−29.5%(1년 7.6번 바뀜) → +14.6%·−27.7%(1.9번), QQQ 2000-2026 +9.1%·−20.3% → +11.5%·−20.8%.
 //   약점: 1996년 전(나스닥100 1986-1995 · 나스닥 종합 1972-1984, 1987 블랙 먼데이)에는 예전 규칙이 나음, 방어가 늦게 켜짐(보통 고점 −28%).
 //   예전(2026-11-19): 방어 = 200일선 아래 또는 200일선 하락 중 · 대기 = 52주 최고 종가에서 12% 넘게 빠진 날만
@@ -897,7 +897,7 @@ const MARKET_ACT = {
 function analyzeMarket(d) {
   const n = d.length, cl = d.map((r) => r.c), ma200 = smaArr(cl, 200), L = n - 1, c = cl[L];
   const slope = ma200[L] / ma200[L - 20] - 1, falling = slope <= -RG_FLAT;
-  // 52주 최고 종가(그날까지 252일)와 대기 래치: 받은 일봉 처음부터 날마다 걸어감. −12%에 닿으면 켜고, −5% 안으로 돌아오면 끔
+  // 52주 최고 종가(그날까지 252일)와 대기 래치: 받은 일봉 처음부터 날마다 걸어감. −12%에 닿으면 켜고, −6% 안으로 돌아오면 끔
   // (앱이 받는 460일로 걸어도 전체 기록으로 건 래치와 2001년부터 다른 날 0일, 2026-12-06 확인)
   let hiI = 0, latch = false, latchT = null;
   for (let i = 0; i < n; i++) {
@@ -916,10 +916,10 @@ function signalHtml(m) {
   const f2 = (v) => v.toFixed(2), tag = (good, txt) => '<b class="rt ' + (good ? "y" : "n") + '">' + txt + "</b>", mu = (t) => ' <span class="muted">' + t + "</span>";
   const r2 = tag(!m.falling, m.slope > RG_FLAT ? "200일선 상승 중" : !m.falling ? "200일선 평평" : "200일선 하락 중") +
     mu("20일 " + (m.slope >= 0 ? "+" : "") + (m.slope * 100).toFixed(2) + "% · 기준 ±" + Math.round(RG_FLAT * 100) + "%");
-  const p12 = Math.round(CORR_52W * 100), p5 = Math.round(CORR_EXIT * 100);
+  const p12 = Math.round(CORR_52W * 100), pX = Math.round(CORR_EXIT * 100);
   const r3 = tag(!m.latch, m.latch ? "조정 중" : "상승 추세") + mu("52주 고점 " + f2(m.hi) + "(" + md(m.hiT) + ") 대비 " + pctf(m.c / m.hi - 1) + " · " +
-    (m.latch ? md(m.latchT) + "에 −" + p12 + "% 닿음, −" + p5 + "% 안으로 돌아오면 끝" : "기준 −" + p12 + "%"));
-  const downLine = "<b>" + f2(m.line) + "</b>(52주 고점 −" + p12 + "%)", upLine = "<b>" + f2(m.exitLine) + "</b>(52주 고점 −" + p5 + "%)";
+    (m.latch ? md(m.latchT) + "에 −" + p12 + "% 닿음, −" + pX + "% 안으로 돌아오면 끝" : "기준 −" + p12 + "%"));
+  const downLine = "<b>" + f2(m.line) + "</b>(52주 고점 −" + p12 + "%)", upLine = "<b>" + f2(m.exitLine) + "</b>(52주 고점 −" + pX + "%)";
   const stopIf = "200일선이 20일 −" + Math.round(RG_FLAT * 100) + "% 넘게 내리면 방어";
   let next;
   if (m.falling) next = "200일선이 다시 평평해지거나 오르면(20일 −" + Math.round(RG_FLAT * 100) + "% 위) " + (m.latch ? "대기, 그 뒤 종가가 " + upLine + " 위로 오면 공격" : "공격");
@@ -1743,7 +1743,7 @@ function drawMarket(d, m) {
   const kit = lineKit(chart, mbars, el), marks = [];
   mbars.createPriceLine({ price: m.line, color: C.box, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: "" });   // 이 선 아래로 마감하면 대기
   kit.leftL.push({ p: m.line, text: "52주 고점 −" + Math.round(CORR_52W * 100) + "%", color: C.box });
-  const xlg = document.getElementById("mkExitLg"); if (xlg) xlg.hidden = !m.latch;   // 범례 '−5%'는 대기가 켜져 있을 때만
+  const xlg = document.getElementById("mkExitLg"); if (xlg) xlg.hidden = !m.latch;   // 범례 '−6%'는 대기가 켜져 있을 때만
   if (m.latch) {   // 대기(래치)가 켜져 있는 동안: 종가가 이 선 위로 오면 대기가 꺼짐
     mbars.createPriceLine({ price: m.exitLine, color: C.box, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.SparseDotted, axisLabelVisible: true, title: "" });
     kit.leftL.push({ p: m.exitLine, text: "52주 고점 −" + Math.round(CORR_EXIT * 100) + "% · 대기 끝", color: C.box });
@@ -3127,13 +3127,13 @@ function buildHelp() {
 <b>근거</b>(실제 나스닥100 구성 2007-2026): 방어 때 첫 박스 돌파 63건은 평균 +19.6%(앱 돌파 전체 +4.3%)로 건당 좋았습니다. 다만 주도 산업 · RS ${RS_LEADER}+ 조건을 붙인 36건을 계좌에 넣어도 연 수익은 같거나 조금 낮았습니다(−0.1%p에서 −1.7%p). 건이 적어 계좌를 바꾸지는 못하니, 바닥의 새 주도주를 놓치지 않는 장치로 봅니다. 대기 때 첫 박스는 20년에 4건뿐(모두 2023-03)이라 절반과 평소 크기의 차이를 데이터로 가르지 못했고(계좌 ±0.2%p 안), 같은 논리로 평소 크기로 정했습니다.</td></tr>
 </table>
 <p><b>상자 안 조건 둘</b>(초록 = 통과, 빨강 = 걸림): ① 200일선 상승 중 · 평평 / 하락 중(20일 변화, ±${P(RG_FLAT)} 안은 평평) ② 상승 추세 / 조정 중(52주 최고 종가 대비 −${P(CORR_52W)}에 닿으면 조정 중, −${P(CORR_EXIT)} 안으로 돌아오면 끝). 판정에 안 쓰는 것(종가가 200일선 위인지 아래인지, 팔로스루 데이)은 상자와 차트에서 뺐습니다(2026-12-06). <b>바뀌는 때</b>는 지금 판정이 다른 판정으로 바뀌는 QQQ 종가입니다. 매일 이 가격만 보면 됩니다.</p>
-<p><b>2026-12-06 바꿈</b>: 방어에서 "200일선 아래"를 빼고, 대기를 래치(−${P(CORR_52W)}에 켜고 −${P(CORR_EXIT)} 안에서 끔)로 했습니다. 판정대로 지수를 들고(공격 100% · 대기 50% · 방어 0%) 나머지는 현금 이자, 수수료 0.1%:</p>
+<p><b>2026-12-06 바꿈</b>: 방어에서 "200일선 아래"를 빼고, 대기를 래치(−${P(CORR_52W)}에 켜고 −${P(CORR_EXIT)} 안에서 끔, 끄는 기준은 처음 −5%에서 26-12-08 −6%로)로 했습니다. 판정대로 지수를 들고(공격 100% · 대기 50% · 방어 0%) 나머지는 현금 이자, 수수료 0.1%:</p>
 <table>
-<tr><td>나스닥100 1986-2026</td><td>예전 연 +12.3% · 최대 낙폭 −29.5%(1년 7.6번 바뀜) → 지금 +14.6% · −27.7%(1.9번)</td></tr>
-<tr><td>QQQ 2000-2026(배당 포함)</td><td>예전 +9.1% · −20.3% → 지금 +11.5% · −20.8%. 세금 · 수수료 0.25%를 넣은 2007-2026은 +8.2% · −24.7% → +11.6% · −25.1%</td></tr>
+<tr><td>나스닥100 1986-2026</td><td>예전 연 +12.3% · 최대 낙폭 −29.5%(1년 7.6번 바뀜) → 지금 +14.8% · −27.7%(2.0번)</td></tr>
+<tr><td>QQQ 2000-2026(배당 포함)</td><td>예전 +9.1% · −20.3% → 지금 +11.5% · −20.9%. 세금 · 수수료 0.25%를 넣은 2007-2026은 +8.2% · −24.7% → +11.5% · −26.5%</td></tr>
 <tr><td>10년씩</td><td>1996-2005 · 2006-2015 · 2016-2026 모두 지금이 수익 ÷ 낙폭이 큼. 1986-1995(1987 블랙 먼데이)와 나스닥 종합 1972-1984는 예전이 나음</td></tr>
 </table>
-<p>200일선 아래 자체는 하락 추세의 시작이 아니라 보험이었습니다. 지키면 헛신호(2015-16 · 2018 · 2025년 4월)에서 팔고 다시 사는 값이 컸고, 200일선 기울기(20일 −${P(RG_FLAT)} 넘게)는 켜진 날 지수가 모든 기간에서 내렸고 55년 동안 헛신호가 없었습니다. 대가는 늦음입니다. 방어는 보통 고점 −28%쯤에야 켜지고, 그 전 급락(1987 같은)은 대기(절반)로 버팁니다. 래치는 −${P(CORR_52W)} 위로 잠깐 반등할 때 공격으로 돌아갔다 다시 대기가 되는 헛바뀜을 막고, 시험한 모든 시기에서 수익 ÷ 낙폭이 같거나 나았습니다. 3층 종목 계좌(실제 나스닥100 구성 2007-2026, 자리 5개)는 예전과 지금이 수익 ÷ 낙폭 0.40으로 같았습니다.</p>
+<p>200일선 아래 자체는 하락 추세의 시작이 아니라 보험이었습니다. 지키면 헛신호(2015-16 · 2018 · 2025년 4월)에서 팔고 다시 사는 값이 컸고, 200일선 기울기(20일 −${P(RG_FLAT)} 넘게)는 켜진 날 지수가 모든 기간에서 내렸고 55년 동안 헛신호가 없었습니다. 대가는 늦음입니다. 방어는 보통 고점 −28%쯤에야 켜지고, 그 전 급락(1987 같은)은 대기(절반)로 버팁니다. 래치는 −${P(CORR_52W)} 위로 잠깐 반등할 때 공격으로 돌아갔다 다시 대기가 되는 헛바뀜을 막습니다. 지금 방어(기울기만)에서 래치를 빼고 견주면, 판정이 바뀌는 횟수는 1년 5.6번에서 2.0번으로 줄고(41년), 수익 ÷ 낙폭은 1996-2005 · 2006-2015 · 2016-2026 · QQQ에서 나았지만(QQQ 0.43 → 0.55) 1986-1995와 나스닥 종합 1972-1984에서는 조금 못했습니다(41년 전체는 0.53으로 같음). 그래서 래치의 확실한 몫은 바뀜이 준다는 것이고, 수익 ÷ 낙폭이 나은 것은 최근 30년의 경향입니다(26-12-08 바로잡음: 예전에 적은 '모든 시기에서 같거나 나음'은 예전 방어에 래치를 더해 잰 값). 끄는 기준 −${P(CORR_EXIT)}는 −${P(CORR_52W)}의 절반입니다. −4%에서 −8%까지 결과가 거의 같아(41년 수익 ÷ 낙폭 0.52-0.53) 그 안에서 숫자를 맞추지 않고 기억하기 쉬운 값을 골랐습니다. 고점에 더 가까이(−3% · −2%) 잡으면 대기가 길어져 모든 기간에서 나빠지고, −10%는 −12% 선과 너무 가까워 헛바뀜이 다시 늡니다. 3층 종목 계좌(실제 나스닥100 구성 2007-2026, 자리 5개)는 예전과 지금이 수익 ÷ 낙폭 0.40으로 같았습니다.</p>
 <p><b>판정을 쌓아 온 과정</b>(26-11-19, 41년 시험: 나스닥 종합 1985-2026 · 나스닥100 1986-2026 · QQQ 1999-2026. 판정대로 지수를 들고 아니면 현금, 이자·배당은 넣지 않음). 나스닥100 기준:</p>
 <table>
 <tr><td>그냥 보유</td><td>연 14.1% · 최대 낙폭 −82.9%</td></tr>
