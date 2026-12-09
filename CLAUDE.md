@@ -56,7 +56,7 @@
 - **QQQ 보유 종목·비중**: Alpha Vantage `ETF_PROFILE`(QQQ). 티커가 "n/a"인 종목(FERROVIAL SE → FER)은 회사 이름 첫 단어로 맞춤. 비중은 `ndxw`로 3·4층 비중 칸에 사용, 받기 실패 시 index.html 안의 스냅샷 `QQQ_W` 사용.
   `UNIVERSE`와 차이가 있으면 `notices`에 kind="holdings" 알림(지금 상태만 유지, 맞으면 사라짐).
 - **Alpha Vantage 무료 키 주의**: 1초에 1번까지(연속 요청이 막힌 적 있음) → `av_get()`이 요청 사이 3초 띄움. 하루 25회. `NEWS_SENTIMENT`는 무료 키로 안 됨(유료).
-- **5층 김진 탭 시세(`follow`, 2026-12-09)**: `follow/*.json` 기호 중 Twelve Data로 안 받는 것(지금 51개)만 키 없이 `fetch_follow`: 한국 6자리 → Naver fchart(Yahoo는 삼성SDS 종가가 날마다 0.5-2% 어긋남을 12-09 확인, 막히면 Yahoo) · 지수 · 선물 · 환율 · 코인 · 미국 종목 → Yahoo v8 chart(query1 → query2, 미국 종목은 막히면 Twelve Data) · `T10Y2Y` → 미 재무부 일별 금리 CSV(10년 − 2년). 끝나지 않은 봉(`follow_trim`): 아시아는 그 시장 마감 + 30분 전이면 오늘 봉을 버리고(한국 아침 실행이라 한국 · 아시아는 전날 종가까지), 그 밖(선물 · 환율 · 코인 포함)은 QQQ 기준일까지만. 실패하면 전날 값, 일봉 5개 미만이면 실패(새 상장 ANT 13일은 저장, 화면은 "일봉이 짧아"). 460봉 약 1MB(data.json 4.2 → 5.2MB). 워크플로가 `data.json`만 커밋하고 다른 추적 파일이 바뀌면 `git pull --rebase`가 막히므로 별도 파일로 두지 않음. 실적 · 재무는 안 받음(꼬리표 `매출 가속` 등은 대시보드 종목만).
+- **5층 김진 탭 시세(`follow`, 2026-12-09)**: `follow/*.json` 기호 중 Twelve Data로 안 받는 것(지금 51개)만 키 없이 `fetch_follow`: 한국 6자리 → Naver fchart(Yahoo는 삼성SDS 종가가 날마다 0.5-2% 어긋남을 12-09 확인, 막히면 Yahoo) · 지수 · 선물 · 환율 · 코인 · 미국 종목 → Yahoo v8 chart(query1 → query2, 미국 종목은 막히면 Twelve Data) · `T10Y2Y` → 미 재무부 일별 금리 CSV(10년 − 2년). 끝나지 않은 봉(`follow_trim`): 아시아는 그 시장 마감 + 30분 전이면 오늘 봉을 버리고(한국 아침 실행이라 한국 · 아시아는 전날 종가까지), 그 밖(선물 · 환율 · 코인 포함)은 QQQ 기준일까지만. 실패하면 전날 값, 일봉 5개 미만이면 실패(새 상장 ANT 13일은 저장, 화면은 "일봉이 짧아"). 460봉 약 1MB(data.json 4.2 → 5.2MB). 워크플로가 `data.json`만 커밋하고 다른 추적 파일이 바뀌면 `git pull --rebase`가 막히므로 별도 파일로 두지 않음. 실적 · 재무는 안 받음(꼬리표 `매출 가속` 등은 대시보드 종목만). GitHub 서버에서 세 출처 모두 열림(2026-12-09 수동 실행 #46: Naver 10 · Yahoo 40 · 재무부 1, 실패 0).
 - **나스닥100 변경 발표(`notices` kind="press")**: 매주 그 주 첫 거래일 자료를 받는 날 확인(실패하면 그 주 안에 다음 실행에서 재시도).
   출처는 Nasdaq, Inc. 보도자료 RSS(GlobeNewswire `rssfeed/organization/-G-rdUWjLv63d_yc-SXRbw==`, 막히면 Nasdaq IR RSS).
   **현재 둘 다 GitHub 서버에서 403이라 작동하지 않음**(브라우저에서는 열림).
@@ -166,7 +166,6 @@
 
 ## 남은 일 (사용자 확인 필요)
 
-00. **5층 김진 탭 서버 시세 확인(2026-12-09 넣음)**: GitHub 서버에서 Naver · Yahoo · 미 재무부가 열리는지 Actions 로그 "다른 투자자 목록" 줄로 확인. 막히면 미국 종목은 Twelve Data로 받지만 한국 · 지수 · 선물 · 환율은 전날 값(처음이면 빈칸) → 다른 출처를 찾아야 함.
 0. **바깥 타이머 첫 실행 확인(2026-12-03 설정)**: 12-03 12:16 시험(실행 시각을 잠시 바꿈)에서 cron-job.org 성공 → Actions #38 workflow_dispatch, 로그 `AUTO_RUN: true` 확인. 남은 것: 다음 거래일 Actions에 "Manually run by" 실행이 한국 09:20에 생겼는지, 로그에 동부 20:15까지 기다림 · 받음이 찍혔는지, 뒤에 온 GitHub 예약이 "자동 실행 건너뜀"인지 확인. 며칠 맞으면 화면 반영 예상 시각(`SERVER_LAG_MS`·`SERVER_UTC_HOUR/MIN`, 지금 11:05)을 겨울 10:35 · 여름 09:40에 맞게 고침(계절마다 다름: 동부 20:15 + 약 16분). 토큰은 만료 없음.
 1. **무살 연결 실제 계정 확인**: Supabase Redirect URLs에 `https://arangpa-cyber.github.io/trend-dashboard/` 추가 완료(2026-11-24, localhost:8765는 안 넣음). 무살 웹앱 배포(자산명 티커 자동완성)도 완료. 남은 것: 실제 기록으로 티커 맞춤·매수·매도 날짜·4층 손절 판정 확인(사용자가 '다음에'로 미룸). Claude 데스크톱 앱의 내장 브라우저는 구글 로그인 화면을 열지 못해(탭이 닫힘), 확인은 무살에 로그인된 사용자 크롬(Claude in Chrome)에서 대시보드를 열어 하는 것이 가장 간단.
 2. **나스닥100 정기 변경(12월)**: 보통 12월 둘째 금요일(2026-12-11) 발표, 12-21 전 적용. 화요일 Claude 예약 작업(`press-notices.json`, 2026-11-17 실행 확인)이 알림을 띄우면 `UNIVERSE`·산업 분류·`profiles.json`을 한 번에 고치고 `python3 scripts/check_profiles.py`로 확인. UNIVERSE에서 빠지는 종목은 `backtest/groups_old.json`에 그 산업 그대로 옮겨 적고(백테스트가 산업을 잃지 않게), `scripts/bt_fetch.py --fresh`로 구성 기록도 새로 받음. `QQQ_W` 스냅샷은 서버 비중이 있으면 필요 없음. 새 종목이 최근 상장이면 "상장 초기"로 나옴.
