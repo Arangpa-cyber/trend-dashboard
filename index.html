@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-12-09 18:50</title>
+<title>추세 대시보드 v26-12-09 23:33</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -373,7 +373,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-09 18:50</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-09 23:33</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -568,14 +568,29 @@ function myLink() {
 // 트레이딩:무살(같은 주소 arangpa-cyber.github.io의 매매 일지 웹앱)과 같은 Supabase 프로젝트를 씀.
 // 같은 주소라 같은 브라우저에서 무살에 로그인돼 있으면 여기서도 로그인 상태(로그인 정보를 함께 씀). 로그아웃도 함께.
 // 주소·publishable 키는 원래 웹페이지에 공개되는 값이고, 데이터는 DB의 RLS가 본인 기록만 읽게 막음. 무살 기록을 읽기만 하고 쓰지 않음.
-// 달러 종목만, 자산명 = 티커(앞의 영문 티커만 봄). 매수 건(N-n, 무살과 같은 이름)마다 매수가·매수일·손절가(무살 값 그대로), 매도는 판 건과 연결.
+// 달러 기록은 자산명 = 티커(앞의 영문 티커만 봄, 코인 BTC는 BTC-USD), 원화 기록은 김진 탭의 한국 종목 이름 · 6자리 코드(2026-12-09)와 코인.
+// 매수 건(N-n, 무살과 같은 이름)마다 매수가·매수일·손절가(무살 값 그대로), 매도는 판 건과 연결.
 // 무살에 안 판 건이 있는 종목은 ★★ 보유로 넣고(다 팔면 빠짐), 4층 팔기 = 그 건의 무살 손절가 아래(대시보드가 올리지 않음, +2R 도달·구조 손절선은 알림만).
 const SB_URL = "https://vwwrazzwzbaqfvsasvhb.supabase.co", SB_KEY = "sb_publishable_R2wol6cddrX_LKVn0vWUhw_THQ8AUic";
 let SB = null, MU = null, MU_USER = null, MU_EMAIL = "", MU_ERR = "", MU_BUSY = false;
 const MU_WHY = { stopLossHit: "손절가 도달", rangeBreakdown: "박스권 이탈", maBreakdown: "이평선 이탈", strengthSell: "강세 매도" };
 const muWhy = (s) => (s.sellReasons || []).map((k) => MU_WHY[k]).filter(Boolean).join(" · ") || s.legacyReason || "";
 const muKey = (name) => { const m = String(name || "").trim().toUpperCase().match(/^[A-Z][A-Z0-9.\-]{0,6}(?![A-Z0-9])/); return m ? m[0] : ""; };
-// 무살 buys·sells → {pos: {티커: {trades: [{n, lots, sells}]}}, miss: [티커로 못 읽은 달러 자산명]}
+// 무살 자산명 · 통화 → 대시보드 기호(못 맞추면 "")
+// 달러: 앞의 영문 티커(대시보드에 없고 코인 차트가 있으면 BTC → BTC-USD)
+// 원화: 김진 탭(follow/kimjin.json)의 한국 종목(6자리.KS/.KQ)과 이름 · 짧은 이름 · 6자리 코드로 맞춤(띄어쓰기 · 대소문자 무시),
+//       아니면 코인(ETH · 비트코인 → 달러 코인 차트, 가격은 muOf가 그날 원/달러로 나눔). SGC에너지처럼 영문으로 시작하는 한국 이름을 미국 티커로 읽지 않게 원화는 티커를 안 봄
+const muNorm = (s) => String(s || "").replace(/\s+/g, "").toUpperCase();
+function muSym(name, cur) {
+  const k = muKey(name), coin = k && !/-USD$/.test(k) && muOnDash(k + "-USD") ? k + "-USD" : "";
+  if (cur === "USD") return k && !muOnDash(k) && coin ? coin : k;
+  if (cur !== "KRW") return "";
+  const n = muNorm(name), code = (n.match(/(?:^|\D)(\d{6})(?!\d)/) || [])[1];
+  const hit = (re) => ((FOLLOW && FOLLOW.items) || []).find((f) => re.test(f.t) && ((code && f.t.slice(0, 6) === code) || [f.name, f.lb].some((v) => v && muNorm(v) === n)));
+  const kr = hit(/^\d{6}\.K[SQ]$/); if (kr) return kr.t;
+  const cn = hit(/^[A-Z0-9]+-USD$/); return cn ? cn.t : coin;
+}
+// 무살 buys·sells → {pos: {티커: {trades: [{n, lots, sells}]}}, miss: [대시보드 기호로 못 읽은 자산명]}
 function muBuild(buys, sells) {
   const tr = {};
   const add = (r, k) => { (tr[r.tradeId] = tr[r.tradeId] || { id: r.tradeId, name: String(r.assetName || "").trim(), cur: r.currency, buys: [], sells: [] })[k].push(r); };
@@ -586,16 +601,21 @@ function muBuild(buys, sells) {
   Object.values(byName).forEach((g) => g.sort((a, b) => a.first - b.first || (a.id < b.id ? -1 : 1)).forEach((t, i) => (t.n = i + 1)));
   const pos = {}, miss = new Set();
   Object.values(tr).forEach((t) => {
-    if ((t.buys[0] || t.sells[0] || {}).currency !== "USD") return;
-    const sym = muKey(t.name); if (!sym) { miss.add(t.name); return; }
+    const cur = (t.buys[0] || t.sells[0] || {}).currency, sym = muSym(t.name, cur); if (!sym) { miss.add(t.name); return; }
+    const krw = cur === "KRW" && /-USD$/.test(sym);   // 원화로 산 코인 → 달러 차트(muOf가 그날 원/달러로 나눔, 원래 값은 o에)
     const ob = [...t.buys].sort((a, b) => a.date - b.date || (a.id < b.id ? -1 : 1));
-    const lots = ob.map((b, i) => ({ id: b.id, label: t.n + "-" + (i + 1), ms: b.date, price: +b.unitPrice, qty: +b.quantity || 0,
-      stop: +b.stopLossPrice || 0, stop0: +b.initialStopLossPrice || +b.stopLossPrice || 0, sold: false, sell: null }));
+    const lots = ob.map((b, i) => {
+      const l = { id: b.id, label: t.n + "-" + (i + 1), ms: b.date, price: +b.unitPrice, qty: +b.quantity || 0,
+        stop: +b.stopLossPrice || 0, stop0: +b.initialStopLossPrice || +b.stopLossPrice || 0, sold: false, sell: null };
+      if (krw) l.o = { price: l.price, stop: l.stop, stop0: l.stop0 };
+      return l;
+    });
     const byId = {}; lots.forEach((l) => (byId[l.id] = l));
     const sl = [...t.sells].sort((a, b) => a.date - b.date).map((x) => {
       const ls = (x.soldBuyIds || []).map((id) => byId[id]).filter(Boolean);
       const base = ls.length ? ls : lots, q = base.reduce((a, l) => a + l.qty, 0), avg = q ? base.reduce((a, l) => a + l.price * l.qty, 0) / q : 0;
       const o = { ms: x.date, price: +x.unitPrice, qty: +x.quantity || 0, labels: ls.map((l) => l.label).join(", "), ret: avg ? +x.unitPrice / avg - 1 : null, why: muWhy(x) };
+      if (krw) o.o = { price: o.price };
       ls.forEach((l) => { l.sold = true; l.sell = o; });
       return o;
     });
@@ -613,8 +633,17 @@ const holdAll = () => { const mu = MU ? Object.keys(MU.pos).filter(muHeld) : [];
 const watchAll = () => MY.watch.filter((t) => !muHeld(t));
 // 무살 날짜(기기 시간대, 한국) → 미국 거래일: 그 날짜 또는 바로 전 거래일(한국 밤에 열리는 장이라 날짜가 하루 넘어감) 중
 // 체결가가 그날 고가-저가 안에 드는 쪽. 둘 다 들거나 둘 다 아니면 전 거래일(미국 장 6.5시간 중 6시간이 한국 자정 뒤). 아직 데이터에 없는 날이면 null
+// tz: 미국 밖 기호(김진 탭, data.json follow.meta의 시간대: 한국 · 아시아 · 코인 UTC)는 체결 시각을 그 시장 날짜로 바꿔 그날(휴장이면 바로 전 거래일).
+//     무살에 날짜만 적은 기록(기기 시간 0시 0분)은 그 날짜 그대로. 2026-12-09: 삼성SDS 12-07 저녁 매수가 미국 규칙으로 12-04에 붙던 것 바로잡음
 const ymdLocal = (ms) => { const z = new Date(ms); return z.getFullYear() + "-" + String(z.getMonth() + 1).padStart(2, "0") + "-" + String(z.getDate()).padStart(2, "0"); };
-function muDay(ms, price, d) {
+const ymdTz = (ms, tz) => { const p = {}; new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(ms).forEach((x) => (p[x.type] = x.value)); return p.year + "-" + p.month + "-" + p.day; };
+function muDay(ms, price, d, tz) {
+  if (tz && !/^America\//.test(tz)) {
+    const z = new Date(ms), D = z.getHours() || z.getMinutes() ? ymdTz(ms, tz) : ymdLocal(ms);
+    if (D > d[d.length - 1].t) return null;
+    for (let j = d.length - 1; j >= 0; j--) if (d[j].t <= D) return d[j].t;
+    return null;
+  }
   const D = ymdLocal(ms); let i = d.findIndex((r) => r.t >= D); if (i < 0) i = d.length;
   const c = []; if (i < d.length && d[i].t === D) c.push(i); if (i >= 1) c.push(i - 1);
   const fit = c.filter((k) => price >= d[k].l * 0.995 && price <= d[k].h * 1.005);
@@ -626,8 +655,17 @@ const muSeries = (t) => (MARKET.includes(t) ? DATA[t] : (infoOf(t) || {}).d);
 function muOf(t) {
   const p = MU && MU.pos[t], d = p && muSeries(t);
   if (!d || !d.length) return null;
-  const key = d.length + d[d.length - 1].t;
-  if (p._k !== key) { p._k = key; p.trades.forEach((tr) => { tr.lots.forEach((l) => (l.day = muDay(l.ms, l.price, d))); tr.sells.forEach((z) => (z.day = muDay(z.ms, z.price, d))); }); }
+  const key = d.length + d[d.length - 1].t, tz = (FOLLOW_META[t] || {}).tz;
+  // 원화로 산 코인: 그날(없으면 마지막) 원/달러 종가로 나눠 달러 차트에 붙임(김치 프리미엄만큼 어긋날 수 있음)
+  const fx = (day) => { const r = DATA["KRW=X"] || []; for (let j = r.length - 1; j >= 0; j--) if (!day || r[j].t <= day) return r[j].c; return 0; };
+  const toUsd = (z, ks) => { const r = fx(z.day); if (r > 0) ks.forEach((k) => (z[k] = z.o[k] / r)); };
+  if (p._k !== key) {
+    p._k = key;
+    p.trades.forEach((tr) => {
+      tr.lots.forEach((l) => { l.day = muDay(l.ms, l.price, d, tz); if (l.o) toUsd(l, ["price", "stop", "stop0"]); });
+      tr.sells.forEach((z) => { z.day = muDay(z.ms, z.price, d, tz); if (z.o) toUsd(z, ["price"]); });
+    });
+  }
   return p;
 }
 // 보유 계획(무살): 안 판 건마다 손절선 = 무살 손절가 그대로(대시보드가 올리지 않음). 1R = 매수가 − 진입 때 손절가
@@ -654,7 +692,7 @@ function muPlan(x) {
   return planLines({ mu: true, lots, stop: top.stop, top, avg, pnl: price / avg - 1, price, ma200: ma, lines });
 }
 function muPlanHtml(pl, mkt) {   // mkt: 1층 QQQ 차트(4층 팔기 판정 없음)
-  const f = (v) => v.toFixed(2), pr = pl.price, gap = (v) => (pr < v ? '<b class="warn">이미 아래</b>' : pctf(v / pr - 1));
+  const f = fp, pr = pl.price, gap = (v) => (pr < v ? '<b class="warn">이미 아래</b>' : pctf(v / pr - 1));
   let h = "<b>무살 기록</b> · 지금 " + f(pr) + (pl.lots.length > 1 ? " · 평균 매수가 " + f(pl.avg) : "") + ' · 손익 <b class="' + (pl.pnl >= 0 ? "chg-up" : "chg-down") + '">' + pctf(pl.pnl) + "</b>";
   pl.lots.forEach((l) => {
     h += "<br><b>" + l.label + "</b> 매수 " + f(l.price) + (l.day ? " (" + md(l.day) + ")" : "") + (l.box ? " · " + boxLbl(l.box) : "") + " · 손절 " + f(l.stop) + " (" + gap(l.stop) + ")" +
@@ -669,13 +707,14 @@ function muPlanHtml(pl, mkt) {   // mkt: 1층 QQQ 차트(4층 팔기 판정 없�
 // 크게 보기 머리글: 이 종목의 무살 기록(건마다 매수 → 매도)
 function muRecHtml(t) {
   const p = muOf(t); if (!p) return "";
-  const f = (v) => v.toFixed(2), dy = (day, ms) => md(day || ymdLocal(ms));
+  const f = fp, dy = (day, ms) => md(day || ymdLocal(ms));
   const rows = [], open = [];
   p.trades.slice().sort((a, b) => b.n - a.n).forEach((tr) => tr.lots.forEach((l) => {
-    const z = l.sell;
+    const z = l.sell, rr = z && (z.o && l.o ? z.o.price / l.o.price : z.price / l.price) - 1;   // 원화 코인은 원화 손익
+    const won = (o) => (o ? ' <span class="muted">(원화 ' + f(o.price) + ")</span>" : "");
     if (!l.sold) open.push(l.label + " " + f(l.price) + " · 손절 " + f(l.stop));
-    rows.push('<div><span class="lb">' + l.label + "</span> " + dy(l.day, l.ms) + " 매수 " + f(l.price) + " · 손절 " + f(l.stop) +
-      (l.sold ? (z ? " → " + dy(z.day, z.ms) + " 매도 " + f(z.price) + ' <b class="' + (z.price >= l.price ? "chg-up" : "chg-down") + '">' + pctf(z.price / l.price - 1) + "</b>" + (z.why ? ' <span class="muted">' + pfEsc(z.why) + "</span>" : "") : " → 매도") : " → <b>보유 중</b>") + "</div>");
+    rows.push('<div><span class="lb">' + l.label + "</span> " + dy(l.day, l.ms) + " 매수 " + f(l.price) + won(l.o) + " · 손절 " + f(l.stop) +
+      (l.sold ? (z ? " → " + dy(z.day, z.ms) + " 매도 " + f(z.price) + won(z.o) + ' <b class="' + (rr >= 0 ? "chg-up" : "chg-down") + '">' + pctf(rr) + "</b>" + (z.why ? ' <span class="muted">' + pfEsc(z.why) + "</span>" : "") : " → 매도") : " → <b>보유 중</b>") + "</div>");
   }));
   return '<details class="murec"><summary>무살 기록 ' + rows.length + "건" + (open.length ? " · <b>보유 " + open.join(" / ") + "</b>" : "") + "</summary>" + rows.join("") + "</details>";
 }
@@ -707,7 +746,7 @@ async function muLoad() {
   try {
     const all = async (tb) => (await sbAll(tb, "data", ["id"])).map((r) => r.data);
     const [b, x] = await Promise.all([all("buys"), all("sells")]);
-    MU = muBuild(b, x); MU.at = Date.now(); MU.nb = b.length; MU.ns = x.length;
+    MU = muBuild(b, x); MU.at = Date.now(); MU.nb = b.length; MU.ns = x.length; MU.raw = [b, x];
   } catch (e) { MU_ERR = (e && e.message) || String(e); }
   MU_BUSY = false; muChanged();
 }
@@ -719,6 +758,13 @@ function muChanged() {
   // 1층 QQQ 차트: QQQ 기록이 바뀌었을 때만 다시 그림(메모를 쓰는 중이면 그대로, 메모 저장 때 다시 그려짐)
   const mk = document.getElementById("marketChart");
   if (MARKET_STATE && DATA.QQQ && mk && mk._chart && mk._muSig !== muSig("QQQ") && !mk.querySelector(".memopop")) { drawMarket(DATA.QQQ, MARKET_STATE); fitMarketChart(); }
+}
+// 김진 탭 목록(follow)이 무살 기록보다 늦게 오면 한국 종목 · 코인 이름을 그때 다시 맞춤(맞춘 기호가 바뀔 때만 다시 그림)
+function muRebuild() {
+  if (!MU || !MU.raw) return;
+  const nx = muBuild(MU.raw[0], MU.raw[1]), ks = (m) => Object.keys(m.pos).sort().join();
+  if (ks(nx) === ks(MU)) return;
+  MU = Object.assign(nx, { at: MU.at, nb: MU.nb, ns: MU.ns, raw: MU.raw }); muChanged();
 }
 const muSig = (t) => (MU && MU.pos[t] ? JSON.stringify(MU.pos[t].trades, ["n", "lots", "sells", "label", "ms", "price", "qty", "stop", "stop0", "sold", "labels", "why"]) : "");
 async function muLogin() {
@@ -735,7 +781,7 @@ async function muLogout() {
 function muBoxHtml() {
   if (!SB) return "";
   const hm = (ms) => { const z = new Date(ms); return z.getHours() + ":" + String(z.getMinutes()).padStart(2, "0"); };
-  if (!MU_USER) return '<div class="row"><b>무살 연결</b><button class="btn ghost" id="muIn">Google로 로그인</button><span class="muted">트레이딩:무살 매매 기록(달러 종목, 자산명 = 티커)을 차트에 표시하고 보유 종목을 ★★로 · 메모를 계정에 저장(PC·휴대폰 같이)</span></div>';
+  if (!MU_USER) return '<div class="row"><b>무살 연결</b><button class="btn ghost" id="muIn">Google로 로그인</button><span class="muted">트레이딩:무살 매매 기록(달러 종목은 자산명 = 티커, 한국 종목은 김진 탭 이름 · 6자리 코드)을 차트에 표시하고 보유 종목을 ★★로 · 메모를 계정에 저장(PC·휴대폰 같이)</span></div>';
   let h = '<div class="row"><b>무살 연결</b><span class="muted">' + pfEsc(MU_EMAIL) + "</span>";
   if (MU_BUSY) h += '<span class="muted">불러오는 중…</span>';
   else if (MU_ERR) h += '<span class="warn">불러오지 못함: ' + pfEsc(MU_ERR) + "</span>";
@@ -1096,7 +1142,7 @@ const rgNote = (g) => !g ? "" : (g.byBreakout ? " · 최근 베이스 돌파로 
 const STAGE_SUB = { 1: "바닥 다지기", 2: "매집", 3: "분산", 4: "투매" };
 function regimeReason(c) {
   const g = c.rg, md2 = (t) => md(t);
-  const ln = "200일선 " + (g.dist >= 0 ? pctf(g.dist) + " 위" : pctf(-g.dist) + " 아래") + " · 선 기울기 " + pctf(g.s) + "(20일)";
+  const ln = "200일선 " + (Math.abs(g.dist) * 100).toFixed(1) + "% " + (g.dist >= 0 ? "위" : "아래") + " · 선 기울기 " + pctf(g.s) + "(20일)";   // "+32.8% 아래"처럼 부호가 거꾸로 보이던 것 바로잡음(2026-12-09)
   const head = g.r === 1 ? "<b>1단계 소외기</b> · 저점(" + md2(g.loT) + ") 대비 " + pctf(g.rise) + " · " + ln + " · 2단계 전환 전"
     : g.r === 3 ? "<b>3단계 천장기</b> · " + ln + " · 신규 매수 안 함"
     : "<b>4단계 하락기</b> · " + ln + " · 사지 않음";
@@ -1693,7 +1739,7 @@ function muDrawTrades(chart, d, from, mup, marks) {
   const c = muColors(), inR = (day) => day && day >= d[from].t;
   mup.trades.forEach((tr) => {
     tr.lots.forEach((l) => {
-      if (inR(l.day)) marks.push({ time: l.day, position: "belowBar", shape: "square", size: 0, color: c.buy, text: l.label + " 매수 " + l.price.toFixed(2) });
+      if (inR(l.day)) marks.push({ time: l.day, position: "belowBar", shape: "square", size: 0, color: c.buy, text: l.label + " 매수 " + fp(l.price) });
       const end = l.sold && l.sell ? l.sell.day : null;
       if (l.day && end) {
         const span = d.filter((r, i) => i >= from && r.t >= l.day && r.t <= end);
@@ -1701,7 +1747,7 @@ function muDrawTrades(chart, d, from, mup, marks) {
           .setData(span.map((r) => ({ time: r.t, value: l.price })));
       }
     });
-    tr.sells.forEach((z) => { if (inR(z.day)) marks.push({ time: z.day, position: "aboveBar", shape: "square", size: 0, color: c.sell, text: (z.labels ? z.labels + " " : "") + "매도 " + z.price.toFixed(2) + (z.ret != null ? " " + pctf(z.ret) : "") }); });
+    tr.sells.forEach((z) => { if (inR(z.day)) marks.push({ time: z.day, position: "aboveBar", shape: "square", size: 0, color: c.sell, text: (z.labels ? z.labels + " " : "") + "매도 " + fp(z.price) + (z.ret != null ? " " + pctf(z.ret) : "") }); });
   });
 }
 function muDrawPlan(pl, d, from, kit, marks, html) {
@@ -2540,7 +2586,7 @@ async function loadWhales() {
       if (fr.ok) out.push(Object.assign({}, inv, { f: await fr.json() }));
     }
     await PROF_P;
-    await loadFollow();
+    await loadFollow(); muRebuild();
     WHALES = out;
     try { WHALE_SEL = localStorage.getItem("td2_whale"); } catch (e) {}
     if (!WHALES.some((w) => w.id === WHALE_SEL) && !(WHALE_SEL === "kimjin" && FOLLOW)) WHALE_SEL = FOLLOW ? "kimjin" : WHALES.length ? WHALES[0].id : null;
@@ -3398,7 +3444,7 @@ function buildHelp() {
 <tr><td>★ 관심 점검</td><td><b>언제 사나.</b> 3층 매수 후보와 같은 조건으로 네 묶음: ① <b>매수 후보</b>(3층 매수 후보와 같음: 돌파 → 임박) ② <b>자리 기다림</b>(주도 산업의 주도주인데 아직 살 자리 전, 피벗에 가까운 순) ③ <b>조건 기다림</b>(2단계지만 주도 산업 밖이거나 RS ${RS_LEADER} 아래, 다음 할 일에 빠진 조건) ④ <b>사지 않음</b>(1·3·4단계 · 이탈 · 상장 초기, 눌러서 접기).</td></tr>
 <tr><td>⚙ 설정 › 내 종목</td><td>티커로 넣고 빼기(나스닥100 종목만), 전체 지우기, <b>설정 링크 복사</b>.</td></tr>
 <tr><td>저장과 기기 간 이동</td><td>내 종목은 <b>이 브라우저에만</b> 저장되고 GitHub(공개 저장소)로는 보내지 않습니다. 바꾼 뒤 '설정 링크 복사'로 만든 링크를 다른 기기에서 한 번 여세요. 링크의 # 뒤 내용은 서버로 전송되지 않습니다. 링크를 연 기기의 내 종목은 링크 내용으로 바뀝니다.</td></tr>
-<tr><td>무살 연결</td><td>⚙ 설정 › 내 종목 아래 <b>Google로 로그인</b>. 매매 일지 웹앱 <b>트레이딩:무살</b>과 같은 계정이고 같은 주소(arangpa-cyber.github.io)라, 이 브라우저에서 무살에 로그인돼 있으면 여기서도 이미 로그인 상태입니다(로그아웃도 함께). 무살 기록은 <b>읽기만</b> 합니다. 달러 종목만, 자산명을 티커로 적은 기록만 맞춥니다(앞의 영문 티커만 봄, 대시보드에 없는 종목은 설정에 이름만 나옴).<br>
+<tr><td>무살 연결</td><td>⚙ 설정 › 내 종목 아래 <b>Google로 로그인</b>. 매매 일지 웹앱 <b>트레이딩:무살</b>과 같은 계정이고 같은 주소(arangpa-cyber.github.io)라, 이 브라우저에서 무살에 로그인돼 있으면 여기서도 이미 로그인 상태입니다(로그아웃도 함께). 무살 기록은 <b>읽기만</b> 합니다. 달러 기록은 자산명을 티커로 적은 것만 맞춥니다(앞의 영문 티커만 봄). 원화 기록은 5층 김진 탭의 한국 종목과 이름(예: 삼성SDS) 또는 6자리 코드(018260)로 맞추고, 날짜는 체결한 한국 날짜 그대로입니다. 원화로 산 코인(BTC · 비트코인)은 달러 차트에 그날 원/달러로 나눠 붙입니다(김치 프리미엄만큼 어긋날 수 있음). 대시보드에 없는 종목은 설정에 이름만 나옵니다.<br>
 ① 무살에 안 판 매수 건이 있는 종목은 <b>★★ 보유</b>로 들어가고 다 팔면 빠집니다(별 메뉴로는 못 뺌). 직접 고른 ★★과 매수가는 그대로입니다.<br>
 ② 크게 보기 차트에 매수한 날은 <span style="background:rgba(220,38,38,0.24);padding:0 4px">빨강 배경</span>과 봉 아래 <b>N-n 매수 가격</b>, 매도한 날은 <span style="background:rgba(29,78,216,0.22);padding:0 4px">파랑 배경</span>과 봉 위 <b>N-n 매도 가격 손익</b>(N-n은 무살과 같은 이름), 판 건은 들고 있던 기간에 매수가 점선. 머리글 '무살 기록'을 누르면 건별 매수 → 매도와 매도 이유. <b>QQQ</b> 기록(자산명 QQQ)은 1층 QQQ 차트에 같은 방식으로 그립니다(배경 · 글자 · 점선 · 안 판 건의 손절 · 매수 · +${BE_R}R 선, 선 근처에 마우스를 올리면 건별 손익). QQQ는 종목이 아니라 ★★ 보유·4층에는 넣지 않습니다.<br>
 ③ 안 판 건은 <b>손절(무살 손절가) · 매수</b> 선, 첫 박스면 <b>+${BE_R}R</b> 선, 둘째 박스부터는 <b>고점 −${P(HOLD_TRAIL)}</b> 선(손절가보다 높을 때). 박스 순번은 건마다 그 건의 매수일로 셉니다. 4층 <b>팔기</b> = 종가가 어느 건이든 그 건의 무살 손절가 아래 · 200일선 아래 · 둘째 박스부터 산 뒤 최고 종가 −${P(HOLD_TRAIL)} 아래(여러 건이면 "1-2 손절선 아래"). 대시보드는 무살 손절가를 올리지 않고 첫 박스의 <b>+${BE_R}R 도달</b>(차트 점 · 다음 할 일)만 알려 줍니다(본전으로 올리기는 무살에서). 1R = 매수가 − 진입 때 손절가.<br>
