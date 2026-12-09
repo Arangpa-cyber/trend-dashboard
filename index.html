@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-12-08 20:58</title>
+<title>추세 대시보드 v26-12-09 18:50</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -255,6 +255,7 @@
     table.ltable tr[data-t] { display: grid; grid-template-columns: minmax(0, 30fr) minmax(0, 44fr) minmax(0, 54fr) minmax(0, 70fr) minmax(0, 40fr) minmax(0, 39fr); gap: 3px 8px; padding: 9px 12px; border-bottom: 1px solid var(--line);
       grid-template-areas: "my t t grp grp grp" "pos pos pos pos sp sp" "todo todo todo todo sp sp" "rs rs pc qw rev psr" "bd bd bd bd bd bd"; }   /* 1년 차트(86px)는 단계·위치 · 다음 할 일 옆 두 칸 · 375px에서 칸 30·44·54·70·40·39px */
     #tb-whale table.ltable tr[data-t] { grid-template-areas: "my t t grp grp grp" "pos pos pos pos sp sp" "todo todo todo todo sp sp" "wd wd ww wq rev psr" "bd bd bd bd bd bd"; }
+    #whale .kj table.ltable tr[data-t] { grid-template-areas: "my t t grp grp grp" "pos pos pos pos sp sp" "todo todo todo todo sp sp" "wd wd ww pc rs rs" "bd bd bd bd bd bd"; }   /* 김진 탭: 언급일 대비 74 · MP 비중 54 · 1년 등락 70 · RS 79px(375px) */
     table.ltable tr[data-t] td { display: block; border: 0; padding: 0; position: static; white-space: normal; overflow: visible; text-overflow: clip; background: none; box-shadow: none; min-width: 0; }
     table.ltable tr.mwarn { box-shadow: inset 3px 0 0 var(--warn); }
     table.ltable td[data-k] { grid-area: auto; }
@@ -352,6 +353,10 @@
   #whale .wchip { border: 1px solid var(--line); border-radius: 14px; padding: 2px 11px; background: var(--card); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
   #whale .wchip.on { background: var(--text); color: var(--card); border-color: var(--text); }
   #whale .wmiss { font-size: 12px; margin-top: 6px; }
+  #whale .kjh { font-size: 13px; font-weight: 700; margin: 14px 0 6px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  #whale .kjh .muted { font-weight: 400; font-size: 12px; }
+  #whale .kjmp { font-size: 12.5px; margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  #whale .kjmp b.k { color: var(--sub); font-weight: 400; margin-right: 3px; }
   #mProf .pf-whale { grid-column: 1 / -1; border-top: 1px dashed var(--line); padding-top: 5px; display: flex; flex-wrap: wrap; gap: 2px 16px; }
   .moat-s { color: var(--text); font-weight: 800; } .moat-m { color: var(--sub); } .moat-w { color: var(--warn); }
   #mProf .pf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 16px; padding: 6px 10px 8px; border-top: 1px solid var(--line); }
@@ -368,7 +373,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-08 20:58</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-09 18:50</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -418,8 +423,8 @@
   <div id="mine" class="mycard"></div>
   <div id="watch" class="mycard"></div>
 
-  <!-- 5층 큰손: 13F 보유 상위 종목 -->
-  <h2 id="sec-whale">5. 큰손 — 큰 자본은 무엇을 샀나 <button class="q" data-help="h-whale" title="이 층 보는 법">?</button></h2>
+  <!-- 5층 다른 투자자: 김진 MP(follow/kimjin.json) · 큰손 13F 보유 상위 종목 -->
+  <h2 id="sec-whale">5. 다른 투자자 — 무엇을 들고, 무엇을 보나 <button class="q" data-help="h-whale" title="이 층 보는 법">?</button></h2>
   <div id="whale" class="mycard"></div>
 </main>
 
@@ -538,7 +543,7 @@ function myLoad() {
   if (m) {
     const [h, w, bs] = decodeURIComponent(m[1]).split(";");
     // 큰손(5층) 종목은 큰손 파일을 읽은 뒤에야 TICKERS에 들어오므로 티커 모양만 확인
-    const isTk = (x) => !!TICKERS[x] || /^[A-Z][A-Z0-9.\-]{0,6}$/.test(x);
+    const isTk = (x) => !!TICKERS[x] || /^[A-Z][A-Z0-9.\-]{0,6}$/.test(x) || /^(\d{6}\.K[SQ]|\^[A-Z0-9]{2,8}|[A-Z0-9.\-]{1,10}=[FX]|[A-Z]{2,6}-USD)$/.test(x);
     const ok = (s) => (s || "").split(",").map((x) => x.trim().toUpperCase()).filter(isTk);
     MY = { hold: ok(h), watch: ok(w).filter((x) => !ok(h).includes(x)) };
     if (bs != null) { BUY = {}; bs.split(",").forEach((z) => { const [t, pr, dt] = z.split("@"); if (isTk(t || "") && +pr > 0) BUY[t] = { p: +pr, d: /^\d{4}-\d\d-\d\d$/.test(dt || "") ? dt : "" }; }); buySave(); }
@@ -879,6 +884,9 @@ function smaArr(vals, n) {
 }
 const P0 = (x) => Math.round(x * 100) + "%";
 const pctf = (x) => (x >= 0 ? "+" : "") + (x * 100).toFixed(1) + "%";
+// 가격 글: 1만 넘는 값(원화 종목 · 큰 지수 · 코인, 2026-12-09 김진 탭)은 소수점 없이 쉼표, 그 밖은 소수 둘째 자리
+const fp = (v) => (Math.abs(v) >= 10000 ? Math.round(v).toLocaleString("en-US") : v.toFixed(2));
+const pxFmt = (rows) => { const c = rows.length ? rows[rows.length - 1].c : 0; return Math.abs(c) >= 10000 ? { priceFormat: { type: "custom", minMove: 1, formatter: (p) => Math.round(p).toLocaleString("en-US") } } : {}; };
 
 // ═════ 1층 시장 판정 (2026-11-19) ═════
 // 2026-12-06 바꿈(사용자 결정, backtest/tests/26-12-06_sell_short_sign.js · 26-12-06_l1_options.js):
@@ -1166,7 +1174,7 @@ function classify(d, rs) {
     return M({ pos: "out", state: "deep", box, pivot: top, reason: "베이스가 너무 깊음 (고점 대비 −" + (depth * 100).toFixed(0) + "%) · 새 베이스까지 제외" });
   const lb = lowBreakOf(d, pk);
   if (lb.out)
-    return M({ pos: "out", state: "low", box, pivot: top, conf: lb.conf, reason: "베이스 확정 저점 " + lb.conf.toFixed(2) + " 아래로 마감 · 새 저점 " + lb.low.toFixed(2) + "에서 5% 반등 전" });
+    return M({ pos: "out", state: "low", box, pivot: top, conf: lb.conf, reason: "베이스 확정 저점 " + fp(lb.conf) + " 아래로 마감 · 새 저점 " + fp(lb.low) + "에서 5% 반등 전" });
   const near = !!box && toTop <= NEAR_TOP;
   return M({ pos: "form", state: box ? "base" : "early", box, pivot: top, near,
     reason: box ? "베이스 " + weeks + "주 · 깊이 " + (depth * 100).toFixed(0) + "% · 피벗까지 " + pctf(toTop) + runTxt
@@ -1181,6 +1189,8 @@ const YOUNG_DAYS = RG_MA + 60;
 const isYoung = (c) => !!c && !c.rg;
 const YOUNG_TIP = "상장 초기: 일봉이 " + YOUNG_DAYS + "일(200일선 + 60일) 쌓이기 전이라 단계를 판단하지 않음 · 매수 후보에서 빠짐";
 const RS_NA_TIP = "상장 1년이 안 돼 RS를 매기지 않음 · 12개월 수익이 생겨 다른 종목과 같은 기준이 될 때부터 표시";
+const RS_NO_TIP = "RS는 미국 개별 종목만(나스닥100 사이 순위) · 한국 종목 · 지수 · ETF · QQQ는 매기지 않음";
+const rsNaTip = (x) => (x.noRS ? RS_NO_TIP : RS_NA_TIP);
 const posKey = (c) => (isYoung(c) ? "young" : c.rg.r !== 2 ? "r" + c.rg.r : c.pos);          // young · r1·r3·r4 또는 form·break·out
 const posLabel = (c) => (isYoung(c) ? "상장 초기" : c.rg.r !== 2 ? c.rg.r + "단계 " + RG_NAME[c.rg.r] : POS_NAME[c.pos]);
 const posQual = (c) => (!c.rg || c.rg.r !== 2 ? "" : c.pos === "break" ? (c.chase ? "추격 금지" : "매수 범위") : c.pos === "form" && c.near ? "임박" : "");
@@ -1200,7 +1210,7 @@ function posCell(x) {
   if (!g) return '<span title="' + YOUNG_TIP + '">' + stageDot(0) + "<b>상장 초기</b> " + mu(x.d.length + "일 · " + POS_NAME[c.pos]) + "</span>";
   if (r && r !== 2) return '<span title="200일선 대비 ' + pctf(g.dist) + " · 선 기울기 " + pctf(g.s) + '(20일)">' + stageDot(r) + "<b>" + r + "단계 " + RG_NAME[r] + "</b></span>";
   const v = pivDist(x), q = posQual(c);
-  const vh = v == null ? " " + mu("피벗 없음") : ' <span class="' + (v > 0 ? "chg-up" : "") + '" title="피벗 ' + c.pivot.toFixed(2) + ' 대비">' + pctf(v) + "</span>";
+  const vh = v == null ? " " + mu("피벗 없음") : ' <span class="' + (v > 0 ? "chg-up" : "") + '" title="피벗 ' + fp(c.pivot) + ' 대비">' + pctf(v) + "</span>";
   const wk = c.pos === "break" && !c.chase && c.weak ? ' <span class="warn" title="돌파일 거래량이 200일 평균의 ' + BREAKOUT_VOL + '배 미만">거래량 ' + c.vr.toFixed(1) + "배</span>" : "";
   return stageDot(r) + "<b>" + POS_NAME[c.pos] + "</b>" + (q ? " " + qualHtml(q) : "") + vh + wk;
 }
@@ -1342,11 +1352,11 @@ function chartBtn(el, label, menu, cur, pick) {
 function addBars(chart, rows, from) {
   if (chart._el) { PX_ELS.add(chart._el); chartBtn(chart._el, PX_LABEL[PX_MODE], PX_MENU, () => PX_MODE, setPxMode); }
   if (PX_MODE === "line") {
-    const s = chart.addLineSeries({ color: DARK ? "#e5e7eb" : "#111827", lineWidth: 2, priceLineWidth: 1 });
+    const s = chart.addLineSeries({ color: DARK ? "#e5e7eb" : "#111827", lineWidth: 2, priceLineWidth: 1, ...pxFmt(rows) });
     s.setData(rows.filter((r, i) => i >= from).map((r) => ({ time: r.t, value: r.c })));
     return s;
   }
-  const s = chart.addBarSeries({ openVisible: false, thinBars: false, upColor: C.barUp, downColor: C.barDown, priceLineWidth: 1 });
+  const s = chart.addBarSeries({ openVisible: false, thinBars: false, upColor: C.barUp, downColor: C.barDown, priceLineWidth: 1, ...pxFmt(rows) });
   s.setData(rows.map((r, i) => ({ r, i })).filter(({ i }) => i >= from).map(({ r, i }) => ({
     time: r.t, open: r.c, high: r.h, low: r.l, close: r.c, color: i > 0 && r.c < rows[i - 1].c ? C.barDown : C.barUp })));
   return s;
@@ -1598,7 +1608,7 @@ function addMemo(chart, series, el, sym, d, from) {
     const ch = prev ? r.c / prev.c - 1 : null;
     const vAvg = i >= VOL_AVG ? d.slice(i - VOL_AVG, i).reduce((a, y) => a + y.v, 0) / VOL_AVG : null;   // 거래량 200일 평균 대비(2026-12-08 50일에서 바꿈)
     const p = document.createElement("div"); p.className = "memopop"; p._el = el;
-    p.innerHTML = '<div class="mp-h"><b>' + sym + " " + dayLabel(r.t) + '</b><span class="mp-nav"><button type="button" data-a="prev" title="하루 앞">◀</button><button type="button" data-a="next" title="하루 뒤">▶</button></span><br><span class="muted">종가 ' + r.c.toFixed(2) +
+    p.innerHTML = '<div class="mp-h"><b>' + sym + " " + dayLabel(r.t) + '</b><span class="mp-nav"><button type="button" data-a="prev" title="하루 앞">◀</button><button type="button" data-a="next" title="하루 뒤">▶</button></span><br><span class="muted">종가 ' + fp(r.c) +
       (ch != null ? ' <span class="' + (ch >= 0 ? "chg-up" : "chg-down") + '">' + pctf(ch) + "</span>" : "") +
       (vAvg ? " · 거래량 " + (r.v / vAvg).toFixed(1) + "배" : "") + "</span></div>" +
       '<textarea rows="3" maxlength="500" placeholder="이 날 메모"></textarea>' +
@@ -1824,19 +1834,19 @@ function drawDaily(el, d, cls, t, x) {
     // 돌파 매수 계획: 손절선이 현재가 아래이고, 돌파가 가까울 때(돌파 범위 · 임박)만 그림
     const planOk = entry && stop && stop < entry && stop < px && (cls.pos !== "form" || cls.near);
     if (planOk) {
-      const why = cls.risk.wide ? "구조 손절선 " + cls.stopLine.toFixed(2) + "(마지막 수축 저점 아래)이 진입가에서 " + P0(STOP_MAX) + "보다 멀어 " + P0(STOP_MAX) + " 상한 적용"
+      const why = cls.risk.wide ? "구조 손절선 " + fp(cls.stopLine) + "(마지막 수축 저점 아래)이 진입가에서 " + P0(STOP_MAX) + "보다 멀어 " + P0(STOP_MAX) + " 상한 적용"
         : (v && v.tightAdded ? "마지막 수축(최근 10일 조용한 구간)의 저점" : v && v.swingLow != null ? "마지막 눌림의 저점" : "베이스 저점") + " 바로 아래 1%";
       pline(stop, "#c2410c", LS.Dotted, "계획 손절");
-      tips.push({ p: stop, html: "<b>계획 손절선 " + stop.toFixed(2) + "</b> · 진입가 대비 −" + ((1 - stop / entry) * 100).toFixed(1) + "%" +
-        "<br><b>진입</b> " + entry.toFixed(2) + (cls.pos === "break" && !cls.chase ? " (지금 가격, 돌파 매수 범위)" : " (피벗 돌파 시)") +
+      tips.push({ p: stop, html: "<b>계획 손절선 " + fp(stop) + "</b> · 진입가 대비 −" + ((1 - stop / entry) * 100).toFixed(1) + "%" +
+        "<br><b>진입</b> " + fp(entry) + (cls.pos === "break" && !cls.chase ? " (지금 가격, 돌파 매수 범위)" : " (피벗 돌파 시)") +
         "<br><b>근거</b> " + why + '<br><span class="muted">사기 전에 어디서 끊을지 정해 두는 선입니다. 손절 거리가 ' + P0(STOP_MAX) + "에 가까우면 불리한 자리입니다.</span>" });
     } else if (entry && cls.stopLine != null && cls.stopLine < px) {
       // 돌파 계획을 못 쓰는 자리(손절선이 현재가 위이거나 피벗이 멀음): 지금 사면 어디서 끊는지(구조 손절선)만 보여 줌
       const sl = cls.stopLine, gap = 1 - sl / px;
-      const why = stop && stop >= px ? "돌파 매수 계획 손절선 " + stop.toFixed(2) + "이 현재가 위라 계획으로 쓸 수 없음"
+      const why = stop && stop >= px ? "돌파 매수 계획 손절선 " + fp(stop) + "이 현재가 위라 계획으로 쓸 수 없음"
         : "피벗까지 " + pctf(entry / px - 1) + " 멀어 돌파 계획은 아직 이름";
       pline(sl, "#c2410c", LS.Dotted, "구조 손절");
-      tips.push({ p: sl, html: "<b>지금 사면 구조 손절선 " + sl.toFixed(2) + "</b> · 현재가 대비 −" + (gap * 100).toFixed(1) + "%" +
+      tips.push({ p: sl, html: "<b>지금 사면 구조 손절선 " + fp(sl) + "</b> · 현재가 대비 −" + (gap * 100).toFixed(1) + "%" +
         "<br><b>근거</b> " + (v && v.tightAdded ? "마지막 수축(최근 10일 조용한 구간)의 저점" : v && v.swingLow != null ? "마지막 눌림의 저점" : "베이스 저점") + " 바로 아래 1%" +
         "<br><b>계획</b> " + why + '<br><span class="muted">' + (gap > STOP_MAX ? "손절 거리가 " + P0(STOP_MAX) + "보다 멀어 불리한 자리입니다." : "이 선 아래로 종가가 내려가면 구조가 깨집니다.") + "</span>" });
     }
@@ -1872,7 +1882,7 @@ function earnBadge(t) {
 function tagsOf(x) {
   let s = "";
   if (DIFF && DIFF.added.includes(x.t)) s += '<span class="badge new" title="4주 전(' + md(PREV_ASOF) + ' 마감)에는 RS ' + RS_LEADER + ' 아래였다가 지금 주도주">NEW</span>';
-  if (x.vpb) s += '<span class="badge tg" title="1년 동안 거래가 가장 많이 쌓인 가격대 ' + x.vpb.a.toFixed(2) + "-" + x.vpb.z.toFixed(2) + "(1년 거래량의 " + Math.round(x.vpb.share * 100) + '%)가 ' + (x.cls.pos === "break" ? "방금 돌파한" : "지금") + ' 베이스 안 · 5년 백테스트에서 이런 베이스의 돌파가 더 좋았음">매물대 베이스</span>';
+  if (x.vpb) s += '<span class="badge tg" title="1년 동안 거래가 가장 많이 쌓인 가격대 ' + fp(x.vpb.a) + "-" + fp(x.vpb.z) + "(1년 거래량의 " + Math.round(x.vpb.share * 100) + '%)가 ' + (x.cls.pos === "break" ? "방금 돌파한" : "지금") + ' 베이스 안 · 5년 백테스트에서 이런 베이스의 돌파가 더 좋았음">매물대 베이스</span>';
   if (x.cls && x.cls.rg && x.cls.rg.cross >= 4) s += '<span class="badge tg" title="최근 60거래일 동안 주가가 200일선을 ' + x.cls.rg.cross + '번 넘나듦 · 단계 판정이 흔들릴 수 있음">흔들림</span>';
   const f = fundOf(x.t);
   if (f && f.accel) s += '<span class="badge tg" title="최근 분기 매출 전년 대비 ' + pctI(f.g0) + " · 직전 분기 " + pctI(f.g1) + " → " + ppI(f.g0 - f.g1) + ' 가속 (기준: ' + Math.round(ACC_MIN * 100) + '% 이상이면서 직전 분기보다 큼)">매출 가속</span>';
@@ -2054,7 +2064,7 @@ function holdPlan(x) {
 // 보유 파는 선 근거 글(차트 상자 · 툴팁)
 function holdPlanHtml(pl) {
   if (pl.mu) return muPlanHtml(pl);
-  const pr = pl.price, f = (v) => v.toFixed(2), e = pl.exit;
+  const pr = pl.price, f = fp, e = pl.exit;
   const gap = (v) => (pr < v ? '<b class="warn">' + pctf(v / pr - 1) + " (이미 아래)</b>" : pctf(v / pr - 1));
   const hsTxt = (h) => h.src + "의 " + h.kind + " " + f(h.low) + "(" + md(h.t) + ") 바로 아래 1%";
   const maTxt = pl.ma200 != null ? "<br><b>200일선</b> " + f(pl.ma200) + " · " + gap(pl.ma200) + " · 종가가 아래로 마감하면 팖" : "";
@@ -2098,7 +2108,7 @@ function holdWarns(t) {
   return w;
 }
 // RS 칸: 4주 전 → 지금(나스닥100 안 순위 1-99) · 매수 후보에서 4주 동안 RS가 오른 종목이 나았음(이긴 비율 57% 대 41%)
-const rsCell = (x) => x.rs == null ? '<span class="muted" title="' + RS_NA_TIP + '">-</span>'
+const rsCell = (x) => x.rs == null ? '<span class="muted" title="' + rsNaTip(x) + '">-</span>'
   : x.rsThen == null ? "<b>" + x.rs + "</b>" : '<span class="muted">' + x.rsThen + ' →</span> <b class="' + (x.rs > x.rsThen ? "chg-up" : x.rs < x.rsThen ? "chg-down" : "") + '">' + x.rs + "</b>";
 // 1년 등락: 252거래일 전 종가 대비 · 주도주 사이에서 1년 많이 오른 종목이 다음 60일도 나았음(위 − 아래 3분의 1 +11.8%, 4주는 +5.2%)
 const yearRet = (d) => (d && d.length > 252 ? d[d.length - 1].c / d[d.length - 253].c - 1 : null);
@@ -2141,8 +2151,8 @@ function todoOf(x, ms) {
     : buyOk ? "<b>" + half + "매수 검토</b> · 돌파 거래량 확인" + stopTxt(c) + eN
     : notLead ? mu("사지 않음 · " + LEAD_WHY(x)) : mu("사지 않음 (" + MK + (fb ? " · 첫 박스 아님" : mw) + ") · 회복 시 재검토");
   if (c.pos === "break") return mu("추격 금지 · 다음 베이스 대기");
-  if (c.near) return fbx && firstBoxNext(x) ? "피벗 <b>" + c.pivot.toFixed(2) + "</b> 돌파 + 거래량 시 매수 · " + MKn + " 중 첫 박스" + stopTxt(c) + eN
-    : buyOk ? "피벗 <b>" + c.pivot.toFixed(2) + "</b> 돌파 + 거래량 시 " + half + "매수" + stopTxt(c) + eN
+  if (c.near) return fbx && firstBoxNext(x) ? "피벗 <b>" + fp(c.pivot) + "</b> 돌파 + 거래량 시 매수 · " + MKn + " 중 첫 박스" + stopTxt(c) + eN
+    : buyOk ? "피벗 <b>" + fp(c.pivot) + "</b> 돌파 + 거래량 시 " + half + "매수" + stopTxt(c) + eN
     : notLead ? mu("관찰만 · " + LEAD_WHY(x)) : mu("관찰만 (" + MK + (fb ? " · 첫 박스 아님" : mw) + ")");
   return mu(c.state === "early" ? "베이스 완성 기다림 (" + c.days + "/" + BASE_MIN_DAYS + "일)" : "베이스 다지기 기다림");
 }
@@ -2150,7 +2160,7 @@ function todoOf(x, ms) {
 // 갈아타기 참고(2026-12-06 원칙, 규칙이 아니라 경향): 자리(HOLD_SLOTS)가 다 찼는데 살 자리 온 매수 후보가 있으면 보유 중 RS가 가장 낮은 종목에 붙임(renderMine이 정함)
 let SWAP_T = null;
 function holdTodo(x) {
-  const st = holdState(x), hp = st.hp, price = x.d[x.d.length - 1].c, mu = (s) => (s ? '<span class="muted">' + s + "</span>" : ""), f = (v) => v.toFixed(2);
+  const st = holdState(x), hp = st.hp, price = x.d[x.d.length - 1].c, mu = (s) => (s ? '<span class="muted">' + s + "</span>" : ""), f = fp;
   const multi = hp && hp.mu && hp.lots.length > 1, nm = (z) => (multi && z.lot ? z.lot.label + " " : "") + z.lbl;
   let pm = "", bx = "", bt = "";
   if (hp && hp.mu) {   // 무살 기록: 건마다(여러 건이면 건 이름을 붙임)
@@ -2530,9 +2540,10 @@ async function loadWhales() {
       if (fr.ok) out.push(Object.assign({}, inv, { f: await fr.json() }));
     }
     await PROF_P;
+    await loadFollow();
     WHALES = out;
     try { WHALE_SEL = localStorage.getItem("td2_whale"); } catch (e) {}
-    if (!WHALES.some((w) => w.id === WHALE_SEL)) WHALE_SEL = WHALES.length ? WHALES[0].id : null;
+    if (!WHALES.some((w) => w.id === WHALE_SEL) && !(WHALE_SEL === "kimjin" && FOLLOW)) WHALE_SEL = FOLLOW ? "kimjin" : WHALES.length ? WHALES[0].id : null;
     WHALES.forEach((w) => w.f.top.forEach((h, i) => {
       h.rank = i + 1;
       if (!TICKERS[h.t]) { const pr = PROFILES && PROFILES.items[h.t]; TICKERS[h.t] = { name: h.name, group: pr ? pr.g : "큰손", extra: true }; }
@@ -2557,7 +2568,8 @@ function extraInfo(t) {
   if (!VIEW || !d || d.length <= 63) return null;
   const memo = WHALE_INFO[t];
   if (memo && memo.asOf === VIEW.asOf && memo.n === d.length) return memo.x;
-  const x = { t, d, rs: rsAmong(rsScore(d, 0), 0), rsThen: rsAmong(rsScore(d, 20), 20) };
+  const fm = FOLLOW_META[t], nr = MARKET.includes(t) || (fm && !(fm.type === "EQUITY" && fm.cur === "USD"));
+  const x = { t, d, noRS: !!nr, rs: nr ? null : rsAmong(rsScore(d, 0), 0), rsThen: nr ? null : rsAmong(rsScore(d, 20), 20) };
   x.cls = classify(d, x.rs);
   fillNow(x);
   WHALE_INFO[t] = { asOf: VIEW.asOf, n: d.length, x };
@@ -2565,6 +2577,80 @@ function extraInfo(t) {
 }
 const infoOf = (t) => (!VIEW ? null : VIEW.info[t] || (TICKERS[t] && TICKERS[t].extra ? extraInfo(t) : null));
 const whaleSel = () => WHALES.find((w) => w.id === WHALE_SEL) || null;
+// ═════════════ 5층 김진 탭(2026-12-09): 그가 들고 있거나 보는 것 ═════════════
+// 목록 follow/kimjin.json(학습 노트에서 손으로 옮김) · 시세는 대시보드 종목이면 그대로, 밖이면 서버 data.json의 follow(Naver · Yahoo · 미 재무부)
+let FOLLOW = null, FOLLOW_SRV = null, FOLLOW_META = {};
+const isKJ = () => WHALE_SEL === "kimjin" && !!FOLLOW;
+async function loadFollow() {
+  try {
+    const hr = Math.floor(Date.now() / 3600000);
+    const r = await fetch("follow/kimjin.json?t=" + hr, { cache: "no-store" });
+    if (!r.ok) return;
+    const a = await r.json();
+    a.items.forEach((it, i) => {
+      it.i = i;
+      if (!TICKERS[it.t]) TICKERS[it.t] = { name: it.name || it.t, group: it.cat || "-", extra: true, follow: true };
+    });
+    FOLLOW = a;
+  } catch (e) {}
+}
+const KJ_W = { t: 86 };
+const KJ_RATE = ["^TNX", "^FVX", "^IRX", "^TYX", "T10Y2Y"];   // 금리: 1년 등락을 %p로
+const kjType = (t) => (FOLLOW_META[t] || {}).type || "EQUITY";
+const KJ_COLS = [["my", "★"], ["t", "종목"], ["grp", "분류"], ["sp", "1년"], ["pos", "단계·위치"], ["bd", "꼬리표"],
+  ["todo", "김진 메모", null, 0, "그가 이 종목에 대해 한 최근 말(회차) · 그가 말한 기준선이 있으면 지금 거리"],
+  ["wd", "언급일 대비", null, 0, "그가 이 종목을 처음 말한 날(학습 노트 기준) 종가 대비 지금 등락 · 같은 기간 QQQ보다 많이 오르면 빨강 · MP 보유는 그가 산 날을 몰라 비움"],
+  ["ww", "MP 비중", null, 0, "기준학기 비중 · 아래: 여름·가을·겨울학기"],
+  ["pc", "1년 등락", null, 0, "252거래일 전 종가 대비 · 금리는 %p"], ["rs", "RS", null, 0, "나스닥100 사이 순위(미국 개별 종목만) · 4주 전 → 지금"]];
+function renderKimjin(box) {
+  const F = FOLLOW, mp = F.mp, it = (t) => F.items.find((z) => z.t === t);
+  const chips = '<button class="wchip on" data-w="kimjin" title="' + pfEsc(F.fund) + '">김진</button>' +
+    WHALES.map((z) => '<button class="wchip" data-w="' + z.id + '" title="' + pfEsc(z.fund || "") + '">' + pfEsc(z.name) + "</button>").join("");
+  const lab = (z) => z.lb || z.t;
+  const rows = F.items.map((z) => ({ z, x: infoOf(z.t) }));
+  const noD = rows.filter((r) => !DATA[r.z.t]).map((r) => lab(r.z));
+  const short = rows.filter((r) => DATA[r.z.t] && !(r.x && r.x.cls)).map((r) => lab(r.z) + "(" + DATA[r.z.t].length + "일)");
+  const port = rows.filter((r) => r.x && r.x.cls && !r.z.sec.startsWith("g-")).map((r) => r.x);
+  const gau = rows.filter((r) => r.x && r.x.cls && r.z.sec.startsWith("g-")).map((r) => r.x);
+  const pp = (a) => a[0] + "% / " + a[1] + "%";
+  const missTxt = !VIEW ? "" : (noD.length ? (FOLLOW_SRV ? "시세 못 받음: " + noD.join(", ") : "대시보드 밖 " + noD.length + "개는 다음 서버 갱신(한국 아침)부터 나옵니다") : "") +
+    (noD.length && short.length ? " · " : "") + (short.length ? "일봉이 짧아 아직 표에 안 나옴: " + short.join(", ") : "");
+  box.innerHTML = '<div class="whd">' + chips + '<span class="muted" title="' + pfEsc(F.about || "") + '">' + pfEsc(F.fund) + ' · <b class="wb">' + md(F.asOf) + "</b> " + pfEsc(String(F.readTo || "").replace(/^\S+ /, "")) + "까지 읽음 · 학습 노트에서 옮김</span></div>" +
+    '<div class="kjmp"><span><b class="k">주식</b><b>' + pp(mp.stock) + '</b></span><span><b class="k">SHY</b>' + pp(mp.shy) + '</span><span><b class="k">현금</b>' + pp(mp.cash) +
+    '</span><span class="muted">기준학기 / 여름·가을·겨울</span><span><b class="k">마지막 변경</b>' + pfEsc(mp.last) + '</span><span><b class="k">다음</b>' + pfEsc(mp.next) + "</span></div>" +
+    (missTxt ? '<div class="muted wmiss">' + missTxt + "</div>" : "") +
+    '<div class="kjh">포트 <span class="muted">그가 들고 있거나 살 것</span></div><div class="tblwrap kj" id="tb-whale"></div>' +
+    '<div class="kjh">시장 재는 자 <span class="muted">그가 판정에 쓰는 것 · 사려는 것이 아님 · 묶음을 누르면 펼침</span></div><div class="tblwrap kj" id="tb-kjg"></div>';
+  box.querySelectorAll("[data-w]").forEach((b) => b.addEventListener("click", () => { WHALE_SEL = b.dataset.w; try { localStorage.setItem("td2_whale", WHALE_SEL); } catch (e) {} renderWhale(); }));
+  if (!VIEW) return;
+  const dash = '<td class="num"><span class="muted">-</span></td>';
+  const ptf = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2) + "%p";
+  const cells = {
+    t: (x) => '<td class="tkc" title="' + pfEsc(x.t + " · " + TICKERS[x.t].name) + '"><span class="tk">' + pfEsc(lab(it(x.t))) + "</span></td>",
+    grp: (x) => '<td class="muted grp">' + pfEsc(it(x.t).cat || TICKERS[x.t].group) + "</td>",
+    // 지수 · 선물 · 환율 · 코인 · 금리차는 단계만(위치 · 피벗은 사는 자리 말이라 뺌)
+    pos: (x) => { if (["EQUITY", "ETF"].includes(kjType(x.t))) return '<td class="pos">' + posCell(x) + "</td>";
+      const g = x.cls.rg, r = g ? g.r : null;
+      return '<td class="pos" title="가격 추세만 · 사라는 뜻이 아님">' + (r ? stageDot(r) + "<b>" + r + "단계 " + RG_NAME[r] + "</b>" : '<span class="muted">-</span>') + "</td>"; },
+    todo: (x) => { const z = it(x.t); let n = pfEsc(z.note);
+      if (z.ref) { const v = x.d[x.d.length - 1].c / z.ref - 1; n += ' · <b class="' + (v < 0 ? "warn" : "") + '">' + pfEsc(z.refLb || "기준선") + " " + pctf(v) + "</b>"; }
+      return '<td class="todo" title="' + strip(n) + '">' + n + "</td>"; },
+    wd: (x) => { const z = it(x.t), v = z.since ? sinceOf(x.t, z.since) : null; if (v == null) return dash;
+      const q = sinceOf("QQQ", z.since);
+      return '<td class="num" title="' + md(z.since) + " 종가 대비 · 같은 기간 QQQ " + (q != null ? pctf(q) : "-") + '"><b class="' + (q != null && v > q ? "chg-up" : v < 0 ? "chg-down" : "") + '">' + pctf(v) + '</b><br><span class="fsub muted">' + md(z.since).slice(3) + "</span></td>"; },
+    ww: (x) => { const z = it(x.t); if (!z.w) return dash;
+      return '<td class="fd num"><b>' + z.w[0] + "%</b>" + '<br><span class="fsub muted">' + (z.plan ? "예정 · " : "") + z.w[1] + "%</span></td>"; },
+    pc: (x) => { if (!KJ_RATE.includes(x.t)) return '<td class="num">' + pcCell(x.t) + "</td>";
+      const d = x.d, n = d.length; if (n < 253) return dash;
+      const v = d[n - 1].c - d[n - 253].c;
+      return '<td class="num" title="1년 전 ' + d[n - 253].c.toFixed(2) + " → 지금 " + d[n - 1].c.toFixed(2) + '"><b class="' + (v > 0 ? "chg-up" : "chg-down") + '">' + ptf(v) + "</b></td>"; },
+  };
+  const sections = (gauge) => (L) => F.secs.filter((z) => z[0].startsWith("g-") === gauge).map(([k, label, note]) => ({
+    key: k, label, note, fold: gauge, collapsed: gauge, items: L.filter((x) => it(x.t).sec === k).sort((a, b) => it(a.t).i - it(b.t).i) })).filter((g) => g.items.length);
+  const ord = (x) => it(x.t).i;
+  stockTable("tb-whale", port, { cols: KJ_COLS, order: ord, sections: sections(false), cells, todo: () => "" });
+  stockTable("tb-kjg", gau, { cols: KJ_COLS, order: ord, sections: sections(true), cells, todo: () => "" });
+}
 const qLabel = (p) => p.slice(0, 4) + "년 " + (Math.floor((+p.slice(5, 7) - 1) / 3) + 1) + "분기";
 // 기준일(분기 말) 종가: 그날 또는 그 전 마지막 거래일
 function closeOn(d, day) { let r = null; for (const z of d || []) { if (z.t <= day) r = z; else break; } return r; }
@@ -2597,10 +2683,11 @@ const WH_COLS = (() => {
 function renderWhale() {
   const box = document.getElementById("whale");
   if (!box) return;
+  if (isKJ()) { renderKimjin(box); return; }
   const w = whaleSel();
   if (!w) { box.innerHTML = '<div class="muted" style="padding:10px 14px">큰손 자료가 없습니다.</div>'; return; }
   const f = w.f, qs = sinceOf("QQQ", f.period);
-  const chips = WHALES.map((z) => '<button class="wchip' + (z.id === w.id ? " on" : "") + '" data-w="' + z.id + '" title="' + pfEsc(z.fund || "") + '">' + pfEsc(z.name) + "</button>").join("");
+  const chips = (FOLLOW ? '<button class="wchip" data-w="kimjin" title="' + pfEsc(FOLLOW.fund) + '">김진</button>' : "") + WHALES.map((z) => '<button class="wchip' + (z.id === w.id ? " on" : "") + '" data-w="' + z.id + '" title="' + pfEsc(z.fund || "") + '">' + pfEsc(z.name) + "</button>").join("");
   const list = f.top.map((h) => infoOf(h.t)).filter((x) => x && x.cls);
   const miss = f.top.filter((h) => !list.some((x) => x.t === h.t)).map((h) => h.t);
   box.innerHTML = '<div class="whd">' + chips + '<span class="muted">' + qLabel(f.period) + ' 13F · <b class="wb">' + md(f.period) + " 기준</b> · " + md(f.filed) + " 공시 · 비중 상위 " + f.top.length +
@@ -2691,18 +2778,18 @@ function stockTable(id, list, o) {
   wrap.querySelectorAll("tr[data-t]").forEach((tr) => tr.addEventListener("click", () => openModal(tr.dataset.t)));
   fitCols();
 }
-const rerenderTable = (id) => (id === "tb-stock" ? renderStocks() : id === "tb-whale" ? renderWhale() : renderMine());
+const rerenderTable = (id) => (id === "tb-stock" ? renderStocks() : id === "tb-whale" || id === "tb-kjg" ? renderWhale() : renderMine());
 // 칸 폭: 숫자·짧은 칸은 고정(내용 폭 + 여백), 단계·위치 · 다음 할 일 · 꼬리표는 지금 보이는 글에 맞춤.
 // 다 들어가면 남는 폭은 맨 오른쪽 꼬리표가 가져가 줄 끝만 비고 칸 사이는 벌어지지 않음.
 // 모자라면 단계·위치(가장 긴 글이 드묾) → 다음 할 일 → 꼬리표 순서로 줄임(넘치는 글은 말줄임·마우스를 올리면 전체, 꼬리표는 두 줄)
 const COL_W = { my: 34, t: 58, grp: 136, sp: 96, rs: 72, pc: 70, qw: 52, rev: 54, psr: 50, wd: 70, ww: 70, wq: 52 };   // 미니차트 1년이라 96(2026-11-19 66에서, 영향 칸 74를 뺀 자리)
 const COL_MIN = { pos: 134, todo: 112, bd: 66 };   // 1000px(표 상자 966px)에서 넘치지 않는 최소 폭: 3층 고정 칸 합 622 + 이 셋 312 = 934 · 큰손 표 620 + 312 = 932
 // 3층·4층 표(보유·관심)는 모두 같은 칸 폭을 씀: 세 표의 글을 함께 재서 한 번에 정하므로 칸 위치가 정확히 맞음
-const TABLE_IDS = ["tb-stock", "tb-hold", "tb-watch", "tb-whale"];
+const TABLE_IDS = ["tb-stock", "tb-hold", "tb-watch", "tb-whale", "tb-kjg"];
 // 칸 폭을 함께 정하는 묶음: 3층·4층 표는 칸이 같아 같은 폭(위치가 정확히 맞음), 큰손 표는 칸이 달라 따로
-const FIT_GROUPS = [{ ids: ["tb-stock", "tb-hold", "tb-watch"], cols: () => ST_COLS }, { ids: ["tb-whale"], cols: () => WH_COLS }];
-function fitCols() { FIT_GROUPS.forEach((g) => fitGroup(g.ids, g.cols())); }
-function fitGroup(ids, cols) {
+const FIT_GROUPS = [{ ids: ["tb-stock", "tb-hold", "tb-watch"], cols: () => ST_COLS }, { ids: ["tb-whale", "tb-kjg"], cols: () => (isKJ() ? KJ_COLS : WH_COLS), w: () => (isKJ() ? KJ_W : {}) }];
+function fitCols() { FIT_GROUPS.forEach((g) => fitGroup(g.ids, g.cols(), g.w ? g.w() : {})); }
+function fitGroup(ids, cols, ow = {}) {
   // 줄이 없는 표(예: 매수 후보 없음)도 머리줄은 보이므로 같은 폭을 줌(예전엔 빼서 CSS 기본 폭이 남아 3층·4층 칸이 어긋남)
   const wraps = ids.map((id) => document.getElementById(id)).filter((w) => w && w.querySelector("col"));
   if (!wraps.length) return;
@@ -2714,14 +2801,15 @@ function fitGroup(ids, cols) {
     rows.forEach((tr) => { const td = tr.querySelector('td[data-k="' + k + '"]'); if (!td) return; cs = cs || getComputedStyle(td); m.style.font = cs.font; m.innerHTML = td.innerHTML; w = Math.max(w, m.getBoundingClientRect().width); });
     return Math.ceil(w + (cs ? parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) : 8) + 4);
   };
-  const fixed = cols.reduce((a, c) => a + (COL_W[c[0]] || 0), 0);   // 이 표에 있는 칸만
+  const CW = Object.assign({}, COL_W, ow);   // 표마다 고정 폭 덮어쓰기(김진 탭 종목 칸)
+  const fixed = cols.reduce((a, c) => a + (CW[c[0]] || 0), 0);   // 이 표에 있는 칸만
   const ws = wraps.map((w) => w.clientWidth).filter((v) => v > 0);   // 접혀 안 보이는 표(폭 0)는 빼고
   const room = Math.max(ws.length ? Math.min(...ws) : 0, 900) - fixed;
   const w = { pos: Math.max(COL_MIN.pos, need("pos")), todo: Math.max(COL_MIN.todo, need("todo")), bd: Math.max(COL_MIN.bd, need("bd")) };
   let over = w.pos + w.todo + w.bd - room;
   if (over <= 0) w.todo -= over;   // 남는 폭은 다음 할 일로(칸 사이를 벌리지 않음)
   else ["bd", "todo", "pos"].forEach((k) => { const c = Math.min(over, w[k] - COL_MIN[k]); if (c > 0) { w[k] -= c; over -= c; } });   // 모자라면 꼬리표(두 줄로 접힘) → 다음 할 일(마우스로 전체) → 단계·위치(피벗 %는 끝까지 남김) 순서로 줄임
-  Object.assign(w, COL_W);
+  Object.assign(w, CW);
   wraps.forEach((wrap) => wrap.querySelectorAll("col").forEach((c) => { const k = c.className.slice(2); if (w[k]) c.style.width = w[k] + "px"; }));
 }
 
@@ -2851,7 +2939,7 @@ function openModal(t) {
   MODAL_T = t;
   const cls = x.cls || classify(x.d, x.rs);
   document.getElementById("mName").innerHTML = starHtml(t) + TICKERS[t].name + '<span class="ticker">' + t + "</span>" + tagsOf(x);
-  document.getElementById("mTag").innerHTML = TICKERS[t].group + " · RS " + (x.rs == null ? '<span class="muted" title="' + RS_NA_TIP + '">-</span>' : "<b>" + x.rs + "</b>") + " · " + (isYoung(cls) ? stageDot(0) + "상장 초기 " + x.d.length + "일 · " + POS_NAME[cls.pos] : cls.rg ? stageDot(cls.rg.r) + cls.rg.r + "단계 " + RG_NAME[cls.rg.r] : "") + (!cls.rg || cls.rg.r !== 2 ? "" : " · <b>" + POS_NAME[cls.pos] + "</b> " + qualHtml(posQual(cls)));
+  document.getElementById("mTag").innerHTML = TICKERS[t].group + " · RS " + (x.rs == null ? '<span class="muted" title="' + rsNaTip(x) + '">-</span>' : "<b>" + x.rs + "</b>") + " · " + (isYoung(cls) ? stageDot(0) + "상장 초기 " + x.d.length + "일 · " + POS_NAME[cls.pos] : cls.rg ? stageDot(cls.rg.r) + cls.rg.r + "단계 " + RG_NAME[cls.rg.r] : "") + (!cls.rg || cls.rg.r !== 2 ? "" : " · <b>" + POS_NAME[cls.pos] + "</b> " + qualHtml(posQual(cls)));
   document.getElementById("mReason").innerHTML = x.cls ? reasonOf(x) : cls.reason;
   renderProfile(t);
   const tel = document.getElementById("mTT");
@@ -2889,7 +2977,7 @@ function userClose() {
   LINK_BACK = false;
   if (history.length > 1) history.back(); else location.href = "/trading-musal-web/";
 }
-const LINK_CHART = ((location.hash.match(/chart=([A-Za-z][A-Za-z0-9.\-]{0,6})/) || [])[1] || "").toUpperCase();
+const LINK_CHART = (() => { try { return decodeURIComponent((location.hash.match(/chart=([A-Za-z0-9.\-^=%]{1,16})/) || [])[1] || "").toUpperCase(); } catch (e) { return ""; } })();   // 한국 6자리.KS · ^지수도(김진 탭)
 function openLinked() {
   if (!LINK_CHART) return;
   history.replaceState(null, "", location.pathname + location.search);
@@ -3027,6 +3115,8 @@ async function loadServer() {
     EARN = j.earnings || {};
     EARN_HIST = j.earnHist || {};
     FUND = j.fund || {}; FX = j.fx || {}; FUND_MEMO = {};
+    FOLLOW_SRV = j.follow && j.follow.series ? j.follow : null; FOLLOW_META = (FOLLOW_SRV && FOLLOW_SRV.meta) || {};
+    if (FOLLOW_SRV) for (const [s, rows] of Object.entries(FOLLOW_SRV.series)) if (!DATA[s]) DATA[s] = unpack(rows);
     if (j.ndxw && Object.keys(j.ndxw).length > 90) { NDXW = j.ndxw; NDXW_AT = j.ndxwAt || QQQ_W_AT; } else { NDXW = QQQ_W; NDXW_AT = QQQ_W_AT; }
     SERVER = { generated: j.generated };
     NOTICES = j.notices || []; NEWS_AT = j.newsCheckedAt || null; NDXW_SRC_AT = j.ndxwAt || null;
@@ -3088,7 +3178,7 @@ function buildHelp() {
   document.getElementById("helpPanel").innerHTML = `
 <div class="phead"><b>이 대시보드 보는 법</b><button class="close" id="helpClose" title="닫기 (Esc)">✕</button></div>
 <div class="toc"><a href="#h-start">처음 오셨다면</a><a href="#h-signal">신호등</a><a href="#h-sticky">0층 고정 바</a>
-<a href="#h-market">1층 시장</a><a href="#h-flow">2층 산업</a><a href="#h-groups">산업 분류</a><a href="#h-prof">기업 프로필</a><a href="#h-stocks">3층 종목</a><a href="#h-states">단계와 위치</a><a href="#h-cheat">치트 삭제</a><a href="#h-fund">매출 성장·PSR</a><a href="#h-my">4층 내 종목 ★</a><a href="#h-whale">5층 큰손</a>
+<a href="#h-market">1층 시장</a><a href="#h-flow">2층 산업</a><a href="#h-groups">산업 분류</a><a href="#h-prof">기업 프로필</a><a href="#h-stocks">3층 종목</a><a href="#h-states">단계와 위치</a><a href="#h-cheat">치트 삭제</a><a href="#h-fund">매출 성장·PSR</a><a href="#h-my">4층 내 종목 ★</a><a href="#h-whale">5층 다른 투자자</a>
 <a href="#h-tags">꼬리표</a><a href="#h-rs">RS 계산법</a><a href="#h-charts">차트 읽는 법</a><a href="#h-data">데이터·갱신</a><a href="#h-limits">한계</a></div>
 
 <h3 id="h-start">처음 오셨다면</h3>
@@ -3263,8 +3353,21 @@ function buildHelp() {
 <tr><td>주의</td><td>시가총액 = 분기 말 발행주식 수 × 그날 종가입니다(지금 PSR은 최근 분기 말, 직전 분기 PSR은 그 전 분기 말 주식 수). 주식 종류가 여럿이거나(GOOGL 등) 미국 예탁증서(ADR)로 상장한 회사는 주식 수 기준이 달라 시가총액이 틀릴 수 있습니다. 달러가 아닌 통화로 실적을 내는 회사(예: ASML 유로)는 오늘 환율로 바꿉니다. 큰 인수합병이 있으면 YoY가 부풀고, 회계 분기가 달력과 다른 회사도 있습니다. 주도주는 늘 PSR이 높아 보이므로 PSR은 매수·매도 신호가 아니라 "너무 빨리 부풀었나"를 보는 참고값입니다.</td></tr>
 </table>
 
-<h3 id="h-whale">5층 · 큰손 <small>13F 보유 상위 10종목</small></h3>
-<p>미국에서 1억 달러 넘게 굴리는 기관은 분기가 끝나고 45일 안에 미국 상장 주식 보유 내역(13F)을 공개합니다. 큰 자본이 무엇을 샀는지 <b>후보를 찾는 자료</b>이고, 사고팔지는 다른 층처럼 차트(단계·위치·다음 할 일)로 정합니다.</p>
+<h3 id="h-whale">5층 · 다른 투자자 <small>김진 MP · 큰손 13F</small></h3>
+<p>다른 투자자가 <b>무엇을 들고 있고 무엇을 보는지</b> 한 표로 봅니다. 위 줄의 이름을 누르면 바뀝니다(처음엔 김진). 모두 <b>후보를 찾는 자료</b>이고 투자 자문이 아닙니다. 따를지, 사고팔지는 다른 층처럼 차트(단계·위치·다음 할 일)와 내 규칙으로 정합니다.</p>
+<p><b>김진 탭</b>: 김진(찐쌤 실전투자 스터디)의 MP와 그가 말한 종목을 라이브·유튜브 학습 노트에서 손으로 옮긴 것입니다(<code>follow/kimjin.json</code>). 그가 MP를 바꾸거나 새 종목을 말하면 그 파일만 고칩니다. 한국 종목 · ETF · 채권 · 지수 · 금리 · 환율 · 원자재 · 코인도 차트가 있으면 넣을 수 있습니다.</p>
+<table>
+<tr><td>위 줄</td><td>어디까지 읽고 옮겼는지(날짜 · 회차) · MP 합계(주식 · SHY · 현금, 기준학기 / 여름·가을·겨울학기) · 마지막 변경 · 다음에 할 것.</td></tr>
+<tr><td>포트</td><td>그가 들고 있거나 살 것: MP 보유 → 편입 예정 → 관심 풀 → 수요 사이클 신호 → 후보 → 주시. 묶음 이름 옆 글은 그가 그 묶음을 보는 이유입니다.</td></tr>
+<tr><td>시장 재는 자</td><td>그가 시장을 판정할 때 보는 것(지수 · 금리 · 달러 · 원자재 · 위험 심리 · AI H/W · 한국 · 아시아). <b>사려는 것이 아닙니다.</b> 처음엔 접혀 있고 묶음을 누르면 펼칩니다.</td></tr>
+<tr><td>김진 메모</td><td>그가 그 종목에 대해 한 최근 말과 회차. 그가 기준선을 말했으면(예: SOX 11/20-25 최저 종가) 지금 거리를 붙이고, 아래면 주황입니다.</td></tr>
+<tr><td>언급일 대비</td><td>그가 처음 말한 날(학습 노트 기준) 종가 대비 지금 등락. 같은 기간 QQQ보다 많이 오르면 <span class="chg-up">빨강</span>입니다. <b>그의 수익이 아닙니다.</b> MP 보유는 그가 산 날을 몰라 비웁니다.</td></tr>
+<tr><td>MP 비중</td><td>기준학기 비중, 아래 작은 글은 여름·가을·겨울학기 비중. 편입 예정은 "예정".</td></tr>
+<tr><td>단계 · 위치</td><td>주식 · ETF는 다른 층과 같습니다. 지수 · 금리 · 환율 · 원자재 · 코인은 <b>단계만</b> 보입니다(가격 추세만, 사는 자리 말은 뺌). 예: VIX 2단계 상승기 = 공포가 오르는 추세, 2-10년 금리차 4단계 하락기 = 금리차가 줄어드는 추세.</td></tr>
+<tr><td>1년 등락 · RS</td><td>금리(10년 · 2-10년 금리차)는 1년 등락을 %p로. RS는 미국 개별 종목만 나스닥100 사이 순위이고, 한국 종목 · 지수 · ETF는 "-"입니다.</td></tr>
+<tr><td>시세</td><td>대시보드 종목은 같은 데이터, 밖이면 서버가 매일 함께 받습니다(키 없음): 한국 종목 · ETF는 네이버, 지수 · 선물 · 환율 · 코인 · 미국 종목은 Yahoo, 2-10년 금리차는 미 재무부. 서버는 한국 아침에 돌아 <b>한국 · 아시아는 전날 종가</b>까지, 미국 시간대(선물 · 환율 · 코인 포함)는 미국 마지막 거래일까지입니다. 1만이 넘는 가격(원화 등)은 소수점 없이 씁니다. 상장한 지 얼마 안 돼 일봉이 짧으면 위 줄에만 이름이 나옵니다.</td></tr>
+</table>
+<p><b>큰손 탭</b>: 미국에서 1억 달러 넘게 굴리는 기관은 분기가 끝나고 45일 안에 미국 상장 주식 보유 내역(13F)을 공개합니다. 큰 자본이 무엇을 샀는지 <b>후보를 찾는 자료</b>이고, 사고팔지는 다른 층처럼 차트(단계·위치·다음 할 일)로 정합니다.</p>
 <table>
 <tr><td>위 줄</td><td>큰손 이름(누르면 바꿈) · 어느 분기 자료인지 · <b>기준일</b>(분기 말) · 공시일 · 같은 기간 QQQ 등락. 13F는 기준일 뒤 최대 45일 늦게 나오므로 지금은 이미 팔았을 수도 있습니다.</td></tr>
 <tr><td>기준일 등락</td><td>기준일 종가 대비 지금 등락률. 같은 기간 QQQ보다 많이 오른 종목만 <span class="chg-up">빨강</span>입니다(산 뒤 큰 자본이 따라 들어왔는지).</td></tr>
@@ -3346,7 +3449,7 @@ function buildHelp() {
 
 <h3 id="h-data">데이터와 갱신</h3>
 <p><b>🔔 알림</b>: 오른쪽 위 종 모양을 누르면 나스닥100(QQQ) 구성 변경 소식이 보입니다. 새 알림이 있으면 빨간 숫자가 붙습니다. ① <b>발표</b>: 매주 화요일 아침 Claude 예약 작업이 웹 검색으로 나스닥100 편입·교체·정기 변경 발표를 찾아 <code>press-notices.json</code>에 적습니다. 서버(GitHub)에서는 Nasdaq 보도자료 주소가 막혀 이 방식을 씁니다. 출처 링크가 함께 붙으니 눌러서 원문을 확인하세요. 발표는 보통 실제 적용 1주일 안팎 전에 나옵니다. ② <b>구성 차이</b>: 서버가 매일 Alpha Vantage에서 QQQ 보유 종목과 비중을 받아, 대시보드 종목 목록과 다르면 적습니다(실제 변경 뒤 며칠 늦을 수 있음). 받은 비중은 3층·4층 비중·영향 칸에 바로 씁니다. 구성 차이는 '지금 상태'라서 목록을 맞추면 알림이 사라집니다. 구성 차이 알림이 오면 종목 목록과 산업 분류를 갱신해야 하니 말씀해 주세요.</p>
-<p>시세는 Twelve Data, 실적 일정은 Alpha Vantage 실적 달력(막히면 Nasdaq)에서 받습니다. 대상은 나스닥100 구성종목(GOOG처럼 중복된 주식 종류는 하나만), 5층 큰손 종목, QQQ입니다. 서버는 미국 동부 20시(시간외 거래 마감) 전에 받은 "오늘" 일봉은 아직 끝나지 않은 봉이라 버립니다.</p>
+<p>시세는 Twelve Data, 실적 일정은 Alpha Vantage 실적 달력(막히면 Nasdaq)에서 받습니다. 대상은 나스닥100 구성종목(GOOG처럼 중복된 주식 종류는 하나만), 5층 큰손 종목, QQQ입니다. 서버는 미국 동부 20시(시간외 거래 마감) 전에 받은 "오늘" 일봉은 아직 끝나지 않은 봉이라 버립니다. 5층 김진 탭에서 이것들 밖의 종목은 키 없이 네이버(한국) · Yahoo · 미 재무부에서 시세만 받습니다(<a href="#h-whale">5층</a>).</p>
 <p>GitHub가 미국 평일 장의 <b>시간외 거래까지 끝난 뒤</b>(한국시간 화-토 <b>오전 11시 무렵</b> 반영) 자동으로 새로 받습니다. 예약은 한국시간 9시 30분이고, 서버는 미국 동부 20시 15분(시간외 거래 마감 15분 뒤)이 되기 전이면 그때까지 기다렸다 받습니다. 장 마감 직후에는 거래량이 아직 집계 중이기 때문입니다.</p>
 <p><b>거래량 잠정</b>: QQQ의 마지막 날 거래량이 확정되지 않았을 수 있어 확인합니다. ① 서버는 QQQ를 종목을 다 받은 뒤 맨 마지막에 받습니다(약 15분 더 쌓인 거래량). 예전에는 두 번 받아 비교하고 안 맞으면 15분 간격으로 최대 4번 다시 받았지만(반영이 최대 45분 늦어짐), 1층 판정이 종가만 쓰게 되어 2026-12-06 뺐습니다. ② 서버가 Nasdaq 일별 시세로 최근 5거래일 거래량을 한 번 더 맞춰 봅니다. 두 출처가 평소엔 맞는데 어느 날만 15% 넘게 다르면 그날은 Nasdaq 값으로 바로잡습니다. ③ 최근 5거래일 중 20일 평균의 25%도 안 되거나, 4배가 넘는데 그날 등락이 2% 안쪽인 날(거래량만 튀고 가격은 조용함)은 의심값으로 '잠정'. 두 출처가 같은 값을 준 날은 지수 재편일 같은 실제 대량 거래로 보고 넘어갑니다. ④ 화면에서 마지막 날 거래량이 최근 20일 평균의 ${P(PARTIAL_VOL)} 미만이면 '잠정'. (26-11-10 QQQ 거래량이 실제의 10배로 들어와 분산일로 잘못 세어진 일 이후 ②③ 추가) 잠정인 날은 1층 차트의 거래량 막대가 회색이 됩니다. 1층 판정은 종가만 써서 거래량 잠정과 상관없습니다. 다음 갱신에서 확정값으로 바뀝니다.</p>
 <p>화면 위 줄에 <b>데이터 기준일</b>(어느 날 장 마감까지 반영됐는지)과 <b>다음 갱신 예정 시각</b>이 나옵니다. 페이지를 열어 둔 채로 갱신 시각이 지나면 알아서 다시 읽습니다.</p>

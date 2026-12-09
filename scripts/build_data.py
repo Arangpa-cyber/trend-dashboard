@@ -27,6 +27,10 @@
 - 매출 성장·PSR: Alpha Vantage 분기 매출(INCOME_STATEMENT)과 발행주식 수(BALANCE_SHEET)를 종목당 2회로 받아 fund에 쌓음.
   하루 11종목까지(처음 100종목 채우기 약 9일), 그 뒤로는 새 실적이 발표된 종목만. 달러가 아닌 매출은 Twelve Data 환율(fx).
 - 큰손(5층): whales/index.json 각 큰손 최신 13F 상위 종목 중 나스닥100 밖 종목도 시세·실적·재무를 함께 받음(EXTRA)
+- 다른 투자자(5층 김진 탭, 2026-12-09): follow/*.json 목록 중 위에서 안 받는 것만 키 없이 받아 data.json의 follow에 둠(시세만, 실적·재무 없음).
+  한국 6자리 종목·ETF는 Naver 일봉(Yahoo 한국 종가가 날마다 어긋난 일 있음, 막히면 Yahoo) · 지수·선물·환율·코인·미국 종목은 Yahoo
+  (미국 종목은 막히면 Twelve Data) · 10년 − 2년 금리차는 미 재무부. 실패하면 전날 값 유지.
+  끝나지 않은 봉: 아시아 시장은 그 시장 오늘 봉이 마감 30분 뒤 전이면 버림, 그 밖(선물·환율·코인 포함)은 QQQ 기준일까지만.
 - 결과: 저장소 맨 위의 data.json
 """
 import datetime as dt
@@ -740,6 +744,165 @@ def settle_pending(hist, pending, series, today):
     return earn_dedupe(hist, series), left
 
 
+# ═════════ 5층 다른 투자자(김진 등) 목록: 대시보드에 없는 것만 따로 받음 ═════════
+FOLLOW_DIR = os.path.join(ROOT, "follow")
+FOLLOW_DAYS = 460          # 1년 표시 252 + 200일선 + 단계(20일 기울기·10일 유지)
+KR_CODE = re.compile(r"(\d{6})\.(KS|KQ)")
+US_TICKER = re.compile(r"[A-Z][A-Z0-9.]{0,6}")
+# 아시아 시장: 그 시장 시각으로 이때 전이면 오늘 봉은 아직 진행 중(마감 + 30분). 서버는 한국 09:20-10:31에 돌아 대개 버려짐
+ASIA_SETTLE = {"Asia/Seoul": dt.time(16, 0), "Asia/Tokyo": dt.time(16, 0), "Asia/Taipei": dt.time(14, 0),
+               "Asia/Hong_Kong": dt.time(16, 40), "Asia/Shanghai": dt.time(15, 30)}
+
+
+def follow_tickers():
+    """follow/*.json 의 items[].t 중 위(Twelve Data)에서 안 받는 것"""
+    out = []
+    if os.path.isdir(FOLLOW_DIR):
+        for fn in sorted(os.listdir(FOLLOW_DIR)):
+            if not fn.endswith(".json"):
+                continue
+            try:
+                for it in json.load(open(os.path.join(FOLLOW_DIR, fn), encoding="utf-8")).get("items", []):
+                    t = str(it.get("t") or "").strip()
+                    if t and t not in out:
+                        out.append(t)
+            except Exception as e:
+                print(f"  follow/{fn}: 읽기 실패 - {e}", flush=True)
+    return [t for t in out if t not in ALL and t not in MARKET]
+
+
+def _num(v):
+    """일봉 값을 짧게: 100 미만은 소수 4자리, 그 위는 2자리, 정수면 정수"""
+    r = round(float(v), 4 if abs(v) < 100 else 2)
+    return int(r) if r == int(r) else r
+
+
+def _dedupe(rows):
+    by = {}
+    for r in rows:
+        by[r[0]] = r                # 같은 날 두 줄이면 뒤의 것
+    return [by[k] for k in sorted(by)]
+
+
+def follow_naver(code):
+    """Naver 증권 일봉(한국 종목·ETF, 키 없음): <item data="YYYYMMDD|시가|고가|저가|종가|거래량" />"""
+    url = f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count={FOLLOW_DAYS + 5}&requestType=0"
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=30) as r:
+        text = r.read().decode("euc-kr", "replace")
+    rows = []
+    for m in re.finditer(r'data="(\d{8})\|([\d.]+)\|([\d.]+)\|([\d.]+)\|([\d.]+)\|(\d+)"', text):
+        d, _o, h, l, c, v = m.groups()
+        if float(h) <= 0 or float(l) <= 0 or float(c) <= 0:    # 거래 정지일
+            continue
+        rows.append([f"{d[:4]}-{d[4:6]}-{d[6:]}", _num(float(h)), _num(float(l)), _num(float(c)), int(v)])
+    if len(rows) < 5:             # 새 상장(예: ANT 13일)도 저장, 화면이 "일봉이 짧아"로 알림
+        raise ValueError(f"일봉 {len(rows)}개")
+    return _dedupe(rows), {"cur": "KRW", "type": "EQUITY", "tz": "Asia/Seoul", "src": "naver"}
+
+
+def follow_yahoo(sym):
+    """Yahoo 일봉(키 없음): 지수 ^ · 선물 =F · 환율 =X · 코인 -USD · 미국·한국 종목. 날짜는 그 거래소 시각"""
+    err = None
+    for host in ("query1", "query2"):
+        try:
+            j = get_json(f"https://{host}.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range=2y&interval=1d",
+                         headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"}, timeout=25)
+            res = j["chart"]["result"][0]
+            break
+        except Exception as e:
+            err = e
+    else:
+        raise err
+    m, q = res["meta"], res["indicators"]["quote"][0]
+    tz = m.get("exchangeTimezoneName") or "UTC"
+    rows = []
+    for i, ts in enumerate(res.get("timestamp") or []):
+        h, l, c = q["high"][i], q["low"][i], q["close"][i]
+        if h is None or l is None or c is None:
+            continue
+        rows.append([dt.datetime.fromtimestamp(ts, ZoneInfo(tz)).date().isoformat(), _num(h), _num(l), _num(c), int(q["volume"][i] or 0)])
+    if len(rows) < 5:             # 새 상장(예: ANT 13일)도 저장, 화면이 "일봉이 짧아"로 알림
+        raise ValueError(f"일봉 {len(rows)}개")
+    return _dedupe(rows), {"cur": m.get("currency"), "type": m.get("instrumentType"), "tz": tz, "src": "yahoo"}
+
+
+def follow_treasury_spread():
+    """미 재무부 일별 국채 금리(키 없음) → 10년 − 2년(%p). 하루 값 하나라 고가 = 저가 = 종가, 거래량 0"""
+    import csv, io
+    out, y = {}, dt.date.today().year
+    for yr in (y - 2, y - 1, y):
+        url = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/"
+               f"{yr}/all?type=daily_treasury_yield_curve&field_tdr_date_value={yr}&page&_format=csv")
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40) as r:
+            text = r.read().decode("utf-8", "replace")
+        for row in csv.DictReader(io.StringIO(text)):
+            try:
+                mo, da, ye = row["Date"].split("/")
+                out[f"{ye}-{mo}-{da}"] = round(float(row["10 Yr"]) - float(row["2 Yr"]), 3)
+            except (KeyError, ValueError):
+                pass
+    if len(out) < 30:
+        raise ValueError(f"금리 {len(out)}일")
+    return [[k, v, v, v, 0] for k, v in sorted(out.items())], {"cur": "%p", "type": "CALC", "tz": "America/New_York", "src": "treasury"}
+
+
+def follow_twelve(t):
+    """미국 종목 예비: Yahoo가 막혔을 때만(무료 키 분당 8회라 앞뒤로 띄움)"""
+    time.sleep(GAP)
+    return fetch_series(t, FOLLOW_DAYS) or [], {"cur": "USD", "type": "EQUITY", "tz": "America/New_York", "src": "twelvedata"}
+
+
+def follow_trim(rows, tz, us_asof, now=None):
+    """끝나지 않은 봉 버리기: 아시아 시장은 그 시장 오늘 봉이 마감 + 30분 전이면 버림,
+    그 밖(미국 종목·지수·선물·환율·코인)은 QQQ 기준일(미국 마지막 완성일)까지만 — 선물·환율·코인은 다음 날짜 봉이 이미 열려 있음"""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    if tz in ASIA_SETTLE:
+        loc = now.astimezone(ZoneInfo(tz))
+        if rows and rows[-1][0] == loc.date().isoformat() and loc.time() < ASIA_SETTLE[tz]:
+            return rows[:-1]
+        return rows
+    return [r for r in rows if r[0] <= us_asof]
+
+
+def fetch_follow(prev_follow, us_asof):
+    syms = follow_tickers()
+    if not syms:
+        return {}
+    old, old_meta = (prev_follow or {}).get("series", {}), (prev_follow or {}).get("meta", {})
+    out, meta, failed = {}, {}, []
+    print(f"다른 투자자 목록 시세 받기: {len(syms)}개 (Naver · Yahoo · 미 재무부, 키 없음)", flush=True)
+    for t in syms:
+        if t == "T10Y2Y":
+            tries = [("재무부", follow_treasury_spread)]
+        elif KR_CODE.fullmatch(t):
+            tries = [("Naver", lambda: follow_naver(t[:6])), ("Yahoo", lambda: follow_yahoo(t))]
+        else:
+            tries = [("Yahoo", lambda: follow_yahoo(t))]
+            if KEY and US_TICKER.fullmatch(t):
+                tries.append(("Twelve Data", lambda: follow_twelve(t)))
+        rows, why = None, []
+        for name, fn in tries:
+            try:
+                r, mt = fn()
+                if r:
+                    rows = follow_trim(r, mt.get("tz"), us_asof)[-FOLLOW_DAYS:]
+                    break
+                why.append(f"{name} 빈 응답")
+            except Exception as e:
+                why.append(f"{name} {str(e)[:60]}")
+        if rows:
+            out[t], meta[t] = rows, mt
+            print(f"  {t} {name} {len(rows)}일 {rows[-1][0]} {rows[-1][3]}", flush=True)
+        else:
+            failed.append(t)
+            if t in old:
+                out[t], meta[t] = old[t], old_meta.get(t, {})    # 실패하면 어제 데이터 유지
+            print(f"  {t} 실패 - {' / '.join(why)}{' (어제 값 유지)' if t in old else ''}", flush=True)
+        time.sleep(0.4)
+    print(f"  다른 투자자 목록: {len(out) - len([t for t in failed if t in out])}/{len(syms)} 받음, 실패 {failed or '없음'}", flush=True)
+    return {"series": out, "meta": meta, "failed": failed}
+
+
 def main():
     if already_done():
         return
@@ -771,6 +934,11 @@ def main():
 
     if "QQQ" not in series:
         sys.exit("QQQ를 받지 못해 data.json을 갱신하지 않습니다.")
+    try:
+        follow = fetch_follow(prev.get("follow"), series["QQQ"][-1][0])
+    except Exception as e:      # 다른 투자자 목록은 덤: 무슨 일이 있어도 본 데이터 저장을 막지 않음
+        print(f"다른 투자자 목록: 실패 - {e} (어제 값 유지)", flush=True)
+        follow = prev.get("follow") or {}
 
     partial = {}                                        # 잠정(의심값) 날짜 목록: 아래 교차 확인의 이상값 검사가 채움
     print("거래량 교차 확인 (Nasdaq)", flush=True)
@@ -873,6 +1041,7 @@ def main():
         "earnPending": pending,
         "fund": fund,
         "fx": fx,
+        "follow": follow,
         "series": series,
     }
     with open(OUT, "w", encoding="utf-8") as f:
