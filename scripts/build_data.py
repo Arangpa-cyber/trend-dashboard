@@ -29,8 +29,12 @@
 - 큰손(5층): whales/index.json 각 큰손 최신 13F 상위 종목 중 나스닥100 밖 종목도 시세·실적·재무를 함께 받음(EXTRA)
 - 다른 투자자(5층 김진 탭, 2026-12-09): follow/*.json 목록 중 위에서 안 받는 것만 키 없이 받아 data.json의 follow에 둠(시세만, 실적·재무 없음).
   한국 6자리 종목·ETF는 Naver 일봉(Yahoo 한국 종가가 날마다 어긋난 일 있음, 막히면 Yahoo) · 지수·선물·환율·코인·미국 종목은 Yahoo
-  (미국 종목은 막히면 Twelve Data) · 10년 − 2년 금리차는 미 재무부. 실패하면 전날 값 유지.
-  끝나지 않은 봉: 아시아 시장은 그 시장 오늘 봉이 마감 30분 뒤 전이면 버림, 그 밖(선물·환율·코인 포함)은 QQQ 기준일까지만.
+  (미국 종목은 막히거나 QQQ 기준일보다 뒤처지면 Twelve Data) · 10년 − 2년 금리차는 미 재무부. 실패하면 전날 값 유지.
+  끝나지 않은 봉: 아시아 시장은 그 시장 오늘 봉이 마감 30분 뒤 전이면 버림(한국은 NXT 20:00 마감 뒤 20:20), 그 밖(선물·환율·코인 포함)은 QQQ 기준일까지만.
+  날짜는 뒤로 가지 않음: 새로 받은 일봉 뒤에 저장돼 있던 더 늦은 날 봉을 이어 붙임(Yahoo가 아시아 장중에 전날 봉을 빼고 준 일, 2026-12-10).
+- 한국·아시아 실행(2026-12-10, 환경변수 RUN_MARKET=asia): 평일 한국 20:30(바깥 타이머). 김진 탭의 한국·아시아 기호와
+  아침에 QQQ 기준일까지 못 받은 기호만 다시 받아 follow와 generatedAsia만 바꿈. Twelve Data·Alpha Vantage는 안 씀(키 없어도 됨).
+  한국 종목은 그날 KRX + NXT 통합 일봉(Naver 차트의 그날 봉은 KRX만이고 밤사이 통합 값으로 바뀜 → 최근 10일은 Naver 일별 시세로 덮어씀).
 - 결과: 저장소 맨 위의 data.json
 """
 import datetime as dt
@@ -75,6 +79,7 @@ EXTRA = whale_tickers()
 ALL = STOCKS + EXTRA          # 시세·실적·재무를 받을 개별 종목(QQQ 비중·구성 비교는 STOCKS만)
 
 KEY = os.environ.get("TWELVE_DATA_KEY", "").strip()
+RUN_MARKET = os.environ.get("RUN_MARKET", "us").strip().lower() or "us"   # us = 아침 미국 실행(전부) · asia = 저녁 한국·아시아 실행
 GAP = 8.0  # 초. 무료 키 분당 8회
 NY = ZoneInfo("America/New_York")
 SETTLE_NY = dt.time(20, 15)   # 시간외 거래(20:00) 마감 15분 뒤부터 받기
@@ -112,14 +117,7 @@ def already_done(now=None, cur=None):
     예약은 만들어진 때의 커밋을 받으므로 최신 main의 data.json을 다시 받아 봄. 직접 누른 실행은 늘 받음."""
     if not is_auto():
         return False
-    if cur is None:
-        try:
-            subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--depth=1", "origin", "main"], check=True, timeout=120)
-            cur = json.loads(subprocess.run(["git", "-C", ROOT, "show", "FETCH_HEAD:data.json"],
-                                            check=True, capture_output=True, timeout=60).stdout)
-        except Exception as e:
-            print(f"최신 data.json 확인 실패({e}) — 그대로 받음", flush=True)
-            return False
+    cur = cur if cur is not None else latest_main_data()
     try:
         gen = dt.datetime.fromisoformat(cur["generated"])
     except Exception:
@@ -128,6 +126,40 @@ def already_done(now=None, cur=None):
     target = settle_target(now)
     if gen >= target:
         print(f"이미 받음: data.json {gen.astimezone(NY):%m-%d %H:%M} 동부 ≥ 기준 {target:%m-%d %H:%M} — 자동 실행 건너뜀", flush=True)
+        return True
+    return False
+
+
+def latest_main_data():
+    """최신 main의 data.json(예약은 만들어진 때의 커밋을 받으므로 다시 받아 봄). 실패하면 {}"""
+    try:
+        subprocess.run(["git", "-C", ROOT, "fetch", "-q", "--depth=1", "origin", "main"], check=True, timeout=120)
+        return json.loads(subprocess.run(["git", "-C", ROOT, "show", "FETCH_HEAD:data.json"],
+                                         check=True, capture_output=True, timeout=60).stdout)
+    except Exception as e:
+        print(f"최신 data.json 확인 실패({e}) — 그대로 받음", flush=True)
+        return {}
+
+
+SEOUL = ZoneInfo("Asia/Seoul")
+ASIA_DONE_KST = dt.time(20, 20)    # 한국·아시아 실행의 기준 시각: 한국 NXT 20:00 마감 뒤 Naver 통합 종가가 정해지는 때(12-10 20:20)
+
+
+def already_done_asia(now=None, cur=None):
+    """한국·아시아 자동 실행인데 가장 최근 한국 20:20 뒤에 이미 받았으면 True(바깥 타이머 20:30 · GitHub 예약 20:45 둘 다 오는 날)."""
+    if not is_auto():
+        return False
+    cur = cur if cur is not None else latest_main_data()
+    try:
+        gen = dt.datetime.fromisoformat(cur["generatedAsia"])
+    except Exception:
+        return False
+    now = now or dt.datetime.now(SEOUL)
+    target = now.replace(hour=ASIA_DONE_KST.hour, minute=ASIA_DONE_KST.minute, second=0, microsecond=0)
+    if target > now:
+        target -= dt.timedelta(days=1)
+    if gen >= target:
+        print(f"이미 받음: 한국·아시아 {gen.astimezone(SEOUL):%m-%d %H:%M} ≥ 기준 {target:%m-%d %H:%M} 한국 — 자동 실행 건너뜀", flush=True)
         return True
     return False
 
@@ -749,8 +781,9 @@ FOLLOW_DIR = os.path.join(ROOT, "follow")
 FOLLOW_DAYS = 460          # 1년 표시 252 + 200일선 + 단계(20일 기울기·10일 유지)
 KR_CODE = re.compile(r"(\d{6})\.(KS|KQ)")
 US_TICKER = re.compile(r"[A-Z][A-Z0-9.]{0,6}")
-# 아시아 시장: 그 시장 시각으로 이때 전이면 오늘 봉은 아직 진행 중(마감 + 30분). 서버는 한국 09:20-10:31에 돌아 대개 버려짐
-ASIA_SETTLE = {"Asia/Seoul": dt.time(16, 0), "Asia/Tokyo": dt.time(16, 0), "Asia/Taipei": dt.time(14, 0),
+# 아시아 시장: 그 시장 시각으로 이때 전이면 오늘 봉은 아직 진행 중(마감 + 30분). 아침 미국 실행(한국 09:20-10:31)에서는 버려지고,
+# 저녁 한국·아시아 실행(한국 20:30)에서 들어감. 한국은 NXT 애프터마켓이 20:00에 끝나고 Naver 통합 종가가 20:20 무렵 정해짐(2026-12-10)
+ASIA_SETTLE = {"Asia/Seoul": dt.time(20, 20), "Asia/Tokyo": dt.time(16, 0), "Asia/Taipei": dt.time(14, 0),
                "Asia/Hong_Kong": dt.time(16, 40), "Asia/Shanghai": dt.time(15, 30)}
 
 
@@ -797,7 +830,26 @@ def follow_naver(code):
         rows.append([f"{d[:4]}-{d[4:6]}-{d[6:]}", _num(float(h)), _num(float(l)), _num(float(c)), int(v)])
     if len(rows) < 5:             # 새 상장(예: ANT 13일)도 저장, 화면이 "일봉이 짧아"로 알림
         raise ValueError(f"일봉 {len(rows)}개")
+    try:
+        rows += naver_recent(code)    # 뒤에 붙인 것이 _dedupe에서 이김
+    except Exception as e:
+        print(f"  {code} Naver 일별 시세(통합) 실패 - {str(e)[:60]} (차트 일봉만)", flush=True)
     return _dedupe(rows), {"cur": "KRW", "type": "EQUITY", "tz": "Asia/Seoul", "src": "naver"}
+
+
+def naver_recent(code):
+    """Naver 일별 시세 최근 10일(KRX + NXT 통합). 차트 일봉(fchart)의 그날 봉은 KRX 정규장만이고 밤사이 통합 값으로 바뀜
+    (2026-12-10 확인: 삼성전자 12-09 종가 19:13 182,100 → 다음 날 182,400, 12-10 거래량 차트 2,502만 주 대 통합 3,389만 주).
+    지난날은 이미 통합 값이라, 그날 봉도 통합으로 맞춤. ETF처럼 NXT에 없는 것은 두 값이 같음."""
+    j = get_json(f"https://m.stock.naver.com/api/stock/{code}/price?pageSize=10&page=1", timeout=20)
+    out = []
+    for x in j:
+        n = lambda k: float(str(x.get(k) or 0).replace(",", ""))
+        h, l, c = n("highPrice"), n("lowPrice"), n("closePrice")
+        if h <= 0 or l <= 0 or c <= 0:
+            continue
+        out.append([str(x["localTradedAt"])[:10], _num(h), _num(l), _num(c), int(x.get("accumulatedTradingVolume") or 0)])
+    return out
 
 
 def follow_yahoo(sym):
@@ -847,7 +899,7 @@ def follow_treasury_spread():
 
 
 def follow_twelve(t):
-    """미국 종목 예비: Yahoo가 막혔을 때만(무료 키 분당 8회라 앞뒤로 띄움)"""
+    """미국 종목 예비: Yahoo가 막혔거나 QQQ 기준일보다 뒤처졌을 때만(무료 키 분당 8회라 앞뒤로 띄움)"""
     time.sleep(GAP)
     return fetch_series(t, FOLLOW_DAYS) or [], {"cur": "USD", "type": "EQUITY", "tz": "America/New_York", "src": "twelvedata"}
 
@@ -864,14 +916,32 @@ def follow_trim(rows, tz, us_asof, now=None):
     return [r for r in rows if r[0] <= us_asof]
 
 
-def fetch_follow(prev_follow, us_asof):
+def follow_merge(new, old):
+    """날짜가 뒤로 가지 않게: 새로 받은 일봉 뒤에 저장돼 있던 더 늦은 날 봉을 이어 붙임.
+    (2026-12-10 한국 10:30 실행에서 Yahoo가 코스피·닛케이·대만·항셍 지수의 12-09 봉을 빼고 줘서 12-08로 돌아간 일)"""
+    if not new or not old:
+        return new, 0
+    later = [r for r in old if r[0] > new[-1][0]]
+    return new + later, len(later)
+
+
+def fetch_follow(prev_follow, us_asof, only=None):
+    """only가 있으면 그 기호만 받고 나머지는 저장된 그대로(한국·아시아 실행)"""
     syms = follow_tickers()
     if not syms:
         return {}
     old, old_meta = (prev_follow or {}).get("series", {}), (prev_follow or {}).get("meta", {})
+    old_failed = (prev_follow or {}).get("failed", [])
+    todo = [t for t in syms if only is None or t in only]
     out, meta, failed = {}, {}, []
-    print(f"다른 투자자 목록 시세 받기: {len(syms)}개 (Naver · Yahoo · 미 재무부, 키 없음)", flush=True)
+    print(f"다른 투자자 목록 시세 받기: {len(todo)}개 (Naver · Yahoo · 미 재무부, 키 없음)", flush=True)
     for t in syms:
+        if t not in todo:
+            if t in old:
+                out[t], meta[t] = old[t], old_meta.get(t, {})
+            if t in old_failed:
+                failed.append(t)
+            continue
         if t == "T10Y2Y":
             tries = [("재무부", follow_treasury_spread)]
         elif KR_CODE.fullmatch(t):
@@ -880,30 +950,77 @@ def fetch_follow(prev_follow, us_asof):
             tries = [("Yahoo", lambda: follow_yahoo(t))]
             if KEY and US_TICKER.fullmatch(t):
                 tries.append(("Twelve Data", lambda: follow_twelve(t)))
-        rows, why = None, []
-        for name, fn in tries:
+        rows, why, name, mt, kept = None, [], "", {}, 0
+        for nm, fn in tries:
             try:
-                r, mt = fn()
-                if r:
-                    rows = follow_trim(r, mt.get("tz"), us_asof)[-FOLLOW_DAYS:]
-                    break
-                why.append(f"{name} 빈 응답")
+                r, m_ = fn()
+                if not r:
+                    why.append(f"{nm} 빈 응답")
+                    continue
+                if nm == "Twelve Data" and (old_meta.get(t) or {}).get("type"):
+                    m_ = {**m_, "type": old_meta[t]["type"]}      # SHY 같은 ETF를 EQUITY로 바꾸지 않게(화면 RS가 종류로 갈림)
+                cand, k_ = follow_merge(follow_trim(r, m_.get("tz"), us_asof), old.get(t))
+                if cand and (not rows or cand[-1][0] > rows[-1][0]):
+                    rows, mt, kept, name = cand[-FOLLOW_DAYS:], m_, k_, nm
+                # 미국 시간대가 QQQ 기준일보다 뒤처지면 다음 출처도 봄: Yahoo가 한국 아침(동부 20시 넘어)에도
+                # 미국 종목의 그날 봉을 빼고 줌(2026-12-10 아침 실행에서 개별 종목 21개 모두 12-08, 지수는 12-09)
+                if not rows or rows[-1][0] >= us_asof or m_.get("tz") in ASIA_SETTLE:
+                    if rows:
+                        break
+                else:
+                    why.append(f"{nm} {rows[-1][0]}까지")
             except Exception as e:
-                why.append(f"{name} {str(e)[:60]}")
+                why.append(f"{nm} {str(e)[:60]}")
         if rows:
             out[t], meta[t] = rows, mt
-            print(f"  {t} {name} {len(rows)}일 {rows[-1][0]} {rows[-1][3]}", flush=True)
+            note = (f" (저장된 뒤 {kept}일 이어 붙임)" if kept else "") + (f" ({' / '.join(why)})" if why else "")
+            print(f"  {t} {name} {len(rows)}일 {rows[-1][0]} {rows[-1][3]}{note}", flush=True)
         else:
             failed.append(t)
             if t in old:
                 out[t], meta[t] = old[t], old_meta.get(t, {})    # 실패하면 어제 데이터 유지
             print(f"  {t} 실패 - {' / '.join(why)}{' (어제 값 유지)' if t in old else ''}", flush=True)
         time.sleep(0.4)
-    print(f"  다른 투자자 목록: {len(out) - len([t for t in failed if t in out])}/{len(syms)} 받음, 실패 {failed or '없음'}", flush=True)
+    print(f"  다른 투자자 목록: {len(todo) - len([t for t in failed if t in todo])}/{len(todo)} 받음, 실패 {failed or '없음'}", flush=True)
     return {"series": out, "meta": meta, "failed": failed}
 
 
+def asia_todo(fol, us_asof):
+    """한국·아시아 실행에서 받을 기호: 한국 6자리 · 아시아 시간대 기호 + 아침에 QQQ 기준일까지 못 받은 기호(새 기호 포함)"""
+    ser, meta = fol.get("series", {}), fol.get("meta", {})
+    return [t for t in follow_tickers()
+            if KR_CODE.fullmatch(t) or meta.get(t, {}).get("tz") in ASIA_SETTLE or not ser.get(t) or ser[t][-1][0] < us_asof]
+
+
+def main_asia():
+    """저녁 한국·아시아 실행(2026-12-10): follow와 generatedAsia만 바꾸고 나머지 칸은 그대로 씀."""
+    if already_done_asia():
+        return
+    cur = json.load(open(OUT, encoding="utf-8"))
+    fol = cur.get("follow") or {}
+    us_asof = cur.get("asOf") or cur["series"]["QQQ"][-1][0]
+    todo = asia_todo(fol, us_asof)
+    print(f"한국·아시아 실행: {len(todo)}개 (QQQ 기준일 {us_asof})", flush=True)
+    try:
+        new = fetch_follow(fol, us_asof, only=todo)
+    except Exception as e:
+        sys.exit(f"한국·아시아 목록 받기 실패 - {e} (data.json 그대로)")
+    data = {}
+    for k, v in cur.items():
+        if k == "generatedAsia":
+            continue
+        data[k] = v
+        if k == "generated":
+            data["generatedAsia"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    data["follow"] = new or fol
+    with open(OUT, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"완료: 한국·아시아 {len(todo)}개, 실패 {(new or {}).get('failed') or '없음'}, 크기 {os.path.getsize(OUT) / 1e6:.1f}MB")
+
+
 def main():
+    if RUN_MARKET == "asia":
+        return main_asia()
     if already_done():
         return
     if not KEY:
@@ -1027,6 +1144,7 @@ def main():
 
     data = {
         "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "generatedAsia": prev.get("generatedAsia"),    # 저녁 한국·아시아 실행 시각(그대로 이어 씀)
         "asOf": series["QQQ"][-1][0],
         "failed": failed,
         "partial": partial,
