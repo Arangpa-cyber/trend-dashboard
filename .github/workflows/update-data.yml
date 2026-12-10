@@ -8,12 +8,20 @@ on:
     # 스크립트가 동부 20:15(시간외 거래 마감 15분 뒤)까지 기다렸다 받음. 거래량이 안 맞으면 15분 간격으로 다시 확인(최대 1시간)
     # 예전 21:10 UTC는 서머타임이 끝나면 장 마감 10분 뒤라 집계 중인 거래량이 들어온 적이 있음(2026-11-02 QQQ 79만 주)
     - cron: "30 0 * * 2-6"
+    # 한국·아시아 저녁 실행(2026-12-10) 예비. 주 실행은 바깥 타이머가 월-금 한국 20:30에 market=asia로 부름.
+    # 월-금 11:45 UTC = 한국 20:45 (한국 NXT 20:00 마감 뒤). 김진 탭의 한국·아시아 기호만 받음(1-2분)
+    - cron: "45 11 * * 1-5"
   workflow_dispatch:      # Actions 탭에서 'Run workflow'로 바로 실행(직접 누르면 늘 받음)
     inputs:
       auto:
         description: "바깥 타이머용(직접 누를 때는 끄기): 켜면 오늘 자료가 이미 있을 때 건너뜀"
         type: boolean
         default: false
+      market:
+        description: "us = 아침 미국 실행(전부) · asia = 저녁 한국·아시아 실행(김진 탭 한국·아시아 기호만)"
+        type: choice
+        options: [us, asia]
+        default: us
 
 permissions:
   contents: write
@@ -26,8 +34,12 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      RUN_MARKET: ${{ inputs.market || (github.event.schedule == '45 11 * * 1-5' && 'asia') || 'us' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main     # 대기열에서 기다린 실행도 최신 data.json 위에서(아침 · 저녁 두 실행이 같은 파일을 씀)
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -42,7 +54,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add data.json
-          git commit -m "데이터 갱신 $(date -u +%F)" || echo "바뀐 것 없음"
+          if [ "$RUN_MARKET" = asia ]; then LABEL=" (한국·아시아)"; else LABEL=""; fi
+          git commit -m "데이터 갱신$LABEL $(date -u +%F)" || echo "바뀐 것 없음"
           # 실행 중에 다른 커밋(index.html 수정 등)이 올라왔으면 그 위에 얹어서 올림
           for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 5; done
           git push   # 세 번 다 실패했으면 여기서 실패로 표시됨
