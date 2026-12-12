@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-12-10 23:44</title>
+<title>추세 대시보드 v26-12-12 10:43</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -373,7 +373,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-10 23:44</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-12 10:43</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -2647,7 +2647,7 @@ const kjType = (t) => (FOLLOW_META[t] || {}).type || "EQUITY";
 const KJ_COLS = [["my", "★"], ["t", "종목"], ["grp", "분류"], ["sp", "1년"], ["pos", "단계·위치"], ["bd", "꼬리표"],
   ["todo", "김진 메모", null, 0, "그가 이 종목에 대해 한 최근 말(회차) · 그가 말한 기준선이 있으면 지금 거리"],
   ["wd", "언급일 대비", null, 0, "그가 이 종목을 처음 말한 날(학습 노트 기준) 종가 대비 지금 등락 · 같은 기간 QQQ보다 많이 오르면 빨강 · MP 보유는 그가 산 날을 몰라 비움"],
-  ["ww", "MP 비중", null, 0, "기준학기 비중 · 아래: 여름·가을·겨울학기"],
+  ["ww", "MP 비중", null, 0, "기준학기 비중 · 편입 예정은 아래 '예정'"],
   ["pc", "1년 등락", null, 0, "252거래일 전 종가 대비 · 금리는 %p"], ["rs", "RS", null, 0, "나스닥100 사이 순위(미국 개별 종목만) · 4주 전 → 지금"]];
 function renderKimjin(box) {
   const F = FOLLOW, mp = F.mp, it = (t) => F.items.find((z) => z.t === t);
@@ -2659,12 +2659,12 @@ function renderKimjin(box) {
   const short = rows.filter((r) => DATA[r.z.t] && !(r.x && r.x.cls)).map((r) => lab(r.z) + "(" + DATA[r.z.t].length + "일)");
   const port = rows.filter((r) => r.x && r.x.cls && !r.z.sec.startsWith("g-")).map((r) => r.x);
   const gau = rows.filter((r) => r.x && r.x.cls && r.z.sec.startsWith("g-")).map((r) => r.x);
-  const pp = (a) => a[0] + "% / " + a[1] + "%";
+  const one = (a) => (Array.isArray(a) ? a[0] : a), pp = (a) => one(a) + "%";
   const missTxt = !VIEW ? "" : (noD.length ? (FOLLOW_SRV ? "시세 못 받음: " + noD.join(", ") : "대시보드 밖 " + noD.length + "개는 다음 서버 갱신부터 나옵니다") : "") +
     (noD.length && short.length ? " · " : "") + (short.length ? "일봉이 짧아 아직 표에 안 나옴: " + short.join(", ") : "");
   box.innerHTML = '<div class="whd">' + chips + '<span class="muted" title="' + pfEsc(F.about || "") + '">' + pfEsc(F.fund) + ' · <b class="wb">' + md(F.asOf) + "</b> " + pfEsc(String(F.readTo || "").replace(/^\S+ /, "")) + "까지 읽음 · 학습 노트에서 옮김</span></div>" +
     '<div class="kjmp"><span><b class="k">주식</b><b>' + pp(mp.stock) + '</b></span><span><b class="k">SHY</b>' + pp(mp.shy) + '</span><span><b class="k">현금</b>' + pp(mp.cash) +
-    '</span><span class="muted">기준학기 / 여름·가을·겨울</span><span><b class="k">마지막 변경</b>' + pfEsc(mp.last) + '</span><span><b class="k">다음</b>' + pfEsc(mp.next) + "</span></div>" +
+    '</span><span class="muted">기준학기</span><span><b class="k">마지막 변경</b>' + pfEsc(mp.last) + '</span><span><b class="k">다음</b>' + pfEsc(mp.next) + "</span></div>" +
     (missTxt ? '<div class="muted wmiss">' + missTxt + "</div>" : "") +
     '<div class="kjh">포트 <span class="muted">그가 들고 있거나 살 것</span></div><div class="tblwrap kj" id="tb-whale"></div>' +
     '<div class="kjh">시장 재는 자 <span class="muted">그가 판정에 쓰는 것 · 사려는 것이 아님 · 묶음을 누르면 펼침</span></div><div class="tblwrap kj" id="tb-kjg"></div>';
@@ -2686,7 +2686,7 @@ function renderKimjin(box) {
       const q = sinceOf("QQQ", z.since);
       return '<td class="num" title="' + md(z.since) + " 종가 대비 · 같은 기간 QQQ " + (q != null ? pctf(q) : "-") + '"><b class="' + (q != null && v > q ? "chg-up" : v < 0 ? "chg-down" : "") + '">' + pctf(v) + '</b><br><span class="fsub muted">' + md(z.since).slice(3) + "</span></td>"; },
     ww: (x) => { const z = it(x.t); if (!z.w) return dash;
-      return '<td class="fd num"><b>' + z.w[0] + "%</b>" + '<br><span class="fsub muted">' + (z.plan ? "예정 · " : "") + z.w[1] + "%</span></td>"; },
+      return '<td class="fd num"><b>' + one(z.w) + "%</b>" + (z.plan ? '<br><span class="fsub muted">예정</span>' : "") + "</td>"; },
     pc: (x) => { if (!KJ_RATE.includes(x.t)) return '<td class="num">' + pcCell(x.t) + "</td>";
       const d = x.d, n = d.length; if (n < 253) return dash;
       const v = d[n - 1].c - d[n - 253].c;
@@ -3422,12 +3422,12 @@ function buildHelp() {
 <p>다른 투자자가 <b>무엇을 들고 있고 무엇을 보는지</b> 한 표로 봅니다. 위 줄의 이름을 누르면 바뀝니다(처음엔 김진). 모두 <b>후보를 찾는 자료</b>이고 투자 자문이 아닙니다. 따를지, 사고팔지는 다른 층처럼 차트(단계·위치·다음 할 일)와 내 규칙으로 정합니다.</p>
 <p><b>김진 탭</b>: 김진(찐쌤 실전투자 스터디)의 MP와 그가 말한 종목을 라이브·유튜브 학습 노트에서 손으로 옮긴 것입니다(<code>follow/kimjin.json</code>). 그가 MP를 바꾸거나 새 종목을 말하면 그 파일만 고칩니다. 한국 종목 · ETF · 채권 · 지수 · 금리 · 환율 · 원자재 · 코인도 차트가 있으면 넣을 수 있습니다.</p>
 <table>
-<tr><td>위 줄</td><td>어디까지 읽고 옮겼는지(날짜 · 회차) · MP 합계(주식 · SHY · 현금, 기준학기 / 여름·가을·겨울학기) · 마지막 변경 · 다음에 할 것.</td></tr>
+<tr><td>위 줄</td><td>어디까지 읽고 옮겼는지(날짜 · 회차) · MP 합계(주식 · SHY · 현금, 기준학기) · 마지막 변경 · 다음에 할 것.</td></tr>
 <tr><td>포트</td><td>그가 들고 있거나 살 것: MP 보유 → 편입 예정 → 관심 풀 → 수요 사이클 신호 → 후보 → 주시. 묶음 이름 옆 글은 그가 그 묶음을 보는 이유입니다.</td></tr>
 <tr><td>시장 재는 자</td><td>그가 시장을 판정할 때 보는 것(지수 · 금리 · 달러 · 원자재 · 위험 심리 · AI H/W · 한국 · 아시아). <b>사려는 것이 아닙니다.</b> 처음엔 접혀 있고 묶음을 누르면 펼칩니다.</td></tr>
 <tr><td>김진 메모</td><td>그가 그 종목에 대해 한 최근 말과 회차. 그가 기준선을 말했으면(예: SOX 11/20-25 최저 종가) 지금 거리를 붙이고, 아래면 주황입니다.</td></tr>
 <tr><td>언급일 대비</td><td>그가 처음 말한 날(학습 노트 기준) 종가 대비 지금 등락. 같은 기간 QQQ보다 많이 오르면 <span class="chg-up">빨강</span>입니다. <b>그의 수익이 아닙니다.</b> MP 보유는 그가 산 날을 몰라 비웁니다.</td></tr>
-<tr><td>MP 비중</td><td>기준학기 비중, 아래 작은 글은 여름·가을·겨울학기 비중. 편입 예정은 "예정".</td></tr>
+<tr><td>MP 비중</td><td>기준학기 비중(다른 학기는 적지 않는다). 편입 예정은 아래 "예정".</td></tr>
 <tr><td>단계 · 위치</td><td>주식 · ETF는 다른 층과 같습니다. 지수 · 금리 · 환율 · 원자재 · 코인은 <b>단계만</b> 보입니다(가격 추세만, 사는 자리 말은 뺌). 예: VIX 2단계 상승기 = 공포가 오르는 추세, 2-10년 금리차 4단계 하락기 = 금리차가 줄어드는 추세.</td></tr>
 <tr><td>1년 등락 · RS</td><td>금리(10년 · 2-10년 금리차)는 1년 등락을 %p로. RS는 미국 개별 종목만 나스닥100 사이 순위이고, 한국 종목 · 지수 · ETF는 "-"입니다.</td></tr>
 <tr><td>시세</td><td>대시보드 종목은 같은 데이터, 밖이면 서버가 매일 함께 받습니다(키 없음): 한국 종목 · ETF는 네이버, 지수 · 선물 · 환율 · 코인 · 미국 종목은 Yahoo, 2-10년 금리차는 미 재무부. 서버는 한국 아침(미국 장 마감 뒤)과 평일 <b>저녁 8시 30분</b>(한국 NXT 마감 뒤)에 돌아, <b>한국 · 아시아는 그날 종가</b>(저녁 갱신부터, 아침에는 전날 종가), 미국 시간대(선물 · 환율 · 코인 포함)는 미국 마지막 거래일까지입니다. 한국 종목은 KRX와 NXT를 합친 통합 일봉이라 종가는 NXT 애프터마켓(20:00) 마지막 값입니다. Yahoo가 그날 봉을 늦게 주는 미국 종목은 Twelve Data로 채웁니다. 1만이 넘는 가격(원화 등)은 소수점 없이 씁니다. 상장한 지 얼마 안 돼 일봉이 짧으면 위 줄에만 이름이 나옵니다.</td></tr>
