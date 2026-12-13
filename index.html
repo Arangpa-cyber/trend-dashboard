@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-12-12 10:43</title>
+<title>추세 대시보드 v26-12-13 20:25</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -302,6 +302,7 @@
   .mycard { margin-top: 10px; border-radius: 10px; padding: 10px 14px; border: 1px solid var(--line); background: var(--card); font-size: 13px; scroll-margin-top: 60px; overflow: hidden; }
   .mycard .mh { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
   .mycard .tblwrap { margin: 8px -14px -10px; border-top: 1px solid var(--line); }   /* 카드 여백을 넘어 테두리까지: 3층 표와 폭·칸 위치가 같게 */
+  .mycard .tblwrap:first-child { margin-top: -10px; border-top: 0; }   /* 4층: 머리줄 없이 표만(2026-12-13) */
   .enote { font-size: 11px; white-space: nowrap; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; z-index: 300;
            background: #222; color: #fff; border-radius: 10px; padding: 9px 14px; font-size: 13px; transition: opacity .2s, transform .2s; white-space: nowrap; }
@@ -373,7 +374,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-12 10:43</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-13 20:25</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -2205,7 +2206,7 @@ function todoOf(x, ms) {
 }
 // 다음 할 일 (보유): 언제 파나 · 파는 선 중 지금 가장 먼저 걸리는 선과 거리 · 산 박스 · 손익
 // 갈아타기 참고(2026-12-06 원칙, 규칙이 아니라 경향): 자리(HOLD_SLOTS)가 다 찼는데 살 자리 온 매수 후보가 있으면 보유 중 RS가 가장 낮은 종목에 붙임(renderMine이 정함)
-let SWAP_T = null;
+let SWAP_T = null, SWAP_C = "";   // SWAP_C = 살 자리 온 매수 후보(RS 높은 순 3개), 다음 할 일 괄호에
 function holdTodo(x) {
   const st = holdState(x), hp = st.hp, price = x.d[x.d.length - 1].c, mu = (s) => (s ? '<span class="muted">' + s + "</span>" : ""), f = fp;
   const multi = hp && hp.mu && hp.lots.length > 1, nm = (z) => (multi && z.lot ? z.lot.label + " " : "") + z.lbl;
@@ -2218,21 +2219,23 @@ function holdTodo(x) {
   } else if (hp && hp.buy != null) { pm = " · " + pctf(hp.pnl) + " " + (hp.rMul >= 0 ? "+" : "") + hp.rMul.toFixed(1) + "R"; bx = " · " + boxLbl(hp.box); }
   if (st.k === "sell") return "<b>팔기</b> · " + hp.below.map((z) => nm(z) + " " + f(z.p)).join(" · ") + " 아래" + pm;
   const e = hp && hp.exit, sl = e ? " · " + nm(e) + " " + f(e.p) + " (" + pctf(e.p / price - 1) + ")" + bx + pm + bt : "";
-  const sw = SWAP_T === x.t ? " · 갈아타기 참고" : "";
+  const sw = SWAP_T === x.t ? " · 갈아타기 참고" + mu(" (" + SWAP_C + ")") : "";
   if (st.k === "trim") return "<b>정리 검토</b> · " + st.why.join(" · ") + sw + mu(sl);
   return mu("보유 유지") + sw + mu(sl);
 }
-// ═════ 4층 내 종목: ★★ 보유 점검(언제 파나) · ★ 관심 점검(언제 사나) — 3층과 같은 표 ═════
+// ═════ 4층 내 종목: ★★ 보유 표(언제 파나) · ★ 관심 표(언제 사나) — 3층과 같은 표 ═════
+// 카드 머리줄(보유 점검 · 관심 점검 + 종목 수 · 시장 · 마감 기준)은 2026-12-13 사용자 요청으로 지움(층 제목 · 묶음 줄 · 1층과 같은 정보).
+// 머리줄은 비었을 때 안내와 '데이터 없음' 종목이 있을 때만. 자리 n/5는 보유 표에서 팔기 아닌 첫 묶음 줄, 갈아타기 후보는 그 종목 다음 할 일에
 function renderMine() {
   const el = document.getElementById("mine"), wl = document.getElementById("watch");
   if (!el || !wl) return;
-  const head = (star, ttl, sub) => '<div class="mh"><b>' + star + " " + ttl + '</b><span class="muted">' + sub + "</span></div>";
+  const head = (star, sub) => '<div class="mh"><b>' + star + '</b><span class="muted">' + sub + "</span></div>";
   const ms = MARKET_STATE ? MARKET_STATE.cls : null;
-  const miss = (arr) => { const m = arr.filter((t) => !infoOf(t) || !infoOf(t).cls); return m.length ? " · 데이터 없음: " + m.join(", ") : ""; };
+  const miss = (star, arr) => { const m = arr.filter((t) => !infoOf(t) || !infoOf(t).cls); return m.length ? head(star, "데이터 없음: " + m.join(", ")) : ""; };
   const HOLD = holdAll(), WATCH = watchAll();
-  SWAP_T = null;
-  if (!HOLD.length) el.innerHTML = head(STAR2, "보유 점검", "보유 종목이 없습니다. 종목 맨 앞의 ☆을 눌러 ★★ 보유를 고르거나 ⚙ 설정의 '내 종목'에서 넣으세요.");
-  else if (!VIEW) el.innerHTML = head(STAR2, "보유 점검", "데이터를 받으면 표시됩니다.");
+  SWAP_T = null; SWAP_C = "";
+  if (!HOLD.length) el.innerHTML = head(STAR2, "보유 종목이 없습니다. 종목 맨 앞의 ☆을 눌러 ★★ 보유를 고르거나 ⚙ 설정의 '내 종목'에서 넣으세요.");
+  else if (!VIEW) el.innerHTML = head(STAR2, "보유 · 데이터를 받으면 표시됩니다.");
   else {
     const list = HOLD.map(infoOf).filter((x) => x && x.cls);
     const nS = list.filter((x) => holdState(x).k === "sell").length, nT = list.filter((x) => holdState(x).k === "trim").length;
@@ -2241,24 +2244,21 @@ function renderMine() {
     const cands = Object.values(VIEW.info).filter((y) => y.cls && !HOLD.includes(y.t) && buyNow(y, ms)).sort((a, b) => (b.rs ?? 0) - (a.rs ?? 0));
     const sx = used >= HOLD_SLOTS && cands.length && keepL.length ? keepL.reduce((a, x) => ((x.rs ?? -1) < (a.rs ?? -1) ? x : a)) : null;
     SWAP_T = sx ? sx.t : null;
-    const slot = "자리 " + used + "/" + HOLD_SLOTS + (sx ? " 찼음 · 살 자리 온 매수 후보 " + cands.slice(0, 3).map((y) => y.t + " RS " + (y.rs ?? "-")).join(" · ") + (cands.length > 3 ? " 외 " + (cands.length - 3) : "") +
-      " → 갈아타기 참고 <b>" + sx.t + "</b>(보유 중 RS 가장 낮음 " + (sx.rs ?? "-") + ")" : "");
-    el.innerHTML = head(STAR2, "보유 점검", "언제 파나 · " + list.length + "종목 · " + slot + " · " + (nS || nT ? '<b class="warn">' + [nS ? "팔기 " + nS : "", nT ? "정리 검토 " + nT : ""].filter(Boolean).join(" · ") + "</b>" : "모두 보유 유지") + " · " + md(VIEW.asOf) + " 마감 기준" + miss(HOLD)) +
-      '<div class="tblwrap" id="tb-hold"></div>';
+    SWAP_C = sx ? "후보 " + cands.slice(0, 3).map((y) => y.t + " RS " + (y.rs ?? "-")).join(" · ") + (cands.length > 3 ? " 외 " + (cands.length - 3) : "") : "";
+    const slot = "자리 " + used + "/" + HOLD_SLOTS + (used >= HOLD_SLOTS ? " 찼음" : "");
+    el.innerHTML = miss(STAR2, HOLD) + '<div class="tblwrap" id="tb-hold"></div>';
     const room = (x) => exitRoom(x, holdPlan(x));   // 파는 선까지 남은 거리
     const g = (k) => list.filter((x) => holdState(x).k === k).sort((a, b) => room(a) - room(b));
     stockTable("tb-hold", list, { todo: holdTodo, warn: true, sections: () => [
       { key: "sell", label: "팔기", items: g("sell"), note: "파는 선 아래(손절선 · 200일선 · 둘째 박스부터 고점 −" + P0(HOLD_TRAIL) + ")" },
       { key: "trim", label: "정리 검토", items: g("trim"), note: "RS " + RS_LEADER + " 아래 · 3·4단계 · 이탈 · 파는 선에 가까운 순" },
-      { key: "keep", label: "보유 유지", items: g("keep"), note: "파는 선에 가까운 순" }].filter((z) => z.items.length) });
+      { key: "keep", label: "보유 유지", items: g("keep"), note: "파는 선에 가까운 순" }].filter((z) => z.items.length).map((z, i, a) => (z === a.find((q) => q.key !== "sell") ? { ...z, note: slot + " · " + z.note } : z)) });   // 자리는 팔기 아닌 첫 묶음 줄에
   }
-  if (!WATCH.length) wl.innerHTML = head(STAR1, "관심 점검", "관심 종목이 없습니다. 종목 맨 앞의 ☆을 눌러 ★ 관심을 고르세요.");
-  else if (!VIEW) wl.innerHTML = head(STAR1, "관심 점검", "데이터를 받으면 표시됩니다.");
+  if (!WATCH.length) wl.innerHTML = head(STAR1, "관심 종목이 없습니다. 종목 맨 앞의 ☆을 눌러 ★ 관심을 고르세요.");
+  else if (!VIEW) wl.innerHTML = head(STAR1, "관심 · 데이터를 받으면 표시됩니다.");
   else {
     const list = WATCH.map(infoOf).filter((x) => x && x.cls);
-    const mtxt = MARKET_STATE ? '<span class="pill ' + ms + '" style="padding:1px 8px;font-size:11px">시장 ' + MARKET_STATE.verdict + "</span> 기준" : "시장 판정 전";
-    wl.innerHTML = head(STAR1, "관심 점검", "언제 사나 · " + list.length + "종목 · " + mtxt + " · " + md(VIEW.asOf) + " 마감 기준" + miss(WATCH)) +
-      '<div class="tblwrap" id="tb-watch"></div>';
+    wl.innerHTML = miss(STAR1, WATCH) + '<div class="tblwrap" id="tb-watch"></div>';
     // 3층 매수 후보와 같은 조건으로 나눔: 매수 후보 → 자리 기다림(조건은 맞음) → 조건 기다림(주도 산업 밖 · RS 80 아래) → 사지 않음
     const wk = (x) => (buyKind(x) ? "buy" : !is2(x) || x.cls.pos === "out" ? "no" : LEAD_OK(x) ? "spot" : "cond");
     const KO = { up: 0, dn: 1 }, near = (x) => Math.min(9, Math.abs(pivDist(x) ?? 9));
@@ -3446,7 +3446,7 @@ function buildHelp() {
 <h3 id="h-my">4층 · 내 종목 <small>★★ 보유 · ★ 관심</small></h3>
 <p>모든 표 맨 앞의 별을 누르면 작은 메뉴가 뜨고 <b>★★ 보유 · ★ 관심 · 해제</b> 중에서 고릅니다. 바깥을 누르거나 Esc를 누르면 닫힙니다. 잘못 눌렀으면 아래에 잠깐 뜨는 '되돌리기'를 누르세요. 표는 3층과 같은 칸이고, 다른 것은 묶음과 "다음 할 일"뿐입니다.</p>
 <table>
-<tr><td>★★ 보유 점검</td><td><b>언제 파나.</b> 세 묶음으로 나눕니다. ① <b>팔기</b>: 종가가 파는 선 아래(아래 '파는 규칙': 손절선 · 200일선 · 둘째 박스부터 고점 −${P(HOLD_TRAIL)}) ② <b>정리 검토</b>: 산 이유가 깨짐 = RS ${RS_LEADER} 아래(주도주에서 밀려남) · 3·4단계 · 베이스 이탈 ③ <b>보유 유지</b>. 묶음 안에서는 파는 선에 가까운 순이고, 다음 할 일에 지금 가장 먼저 걸리는 파는 선과 거리, 매수가가 있으면 산 박스 · 손익 % · R 배수를 적습니다. 시장이 <b>방어</b>여도 보유는 이 규칙대로이고 한꺼번에 팔지 않습니다(방어는 새 매수만 막음).<br>
+<tr><td>★★ 보유 (위 표)</td><td><b>언제 파나.</b> 세 묶음으로 나눕니다. ① <b>팔기</b>: 종가가 파는 선 아래(아래 '파는 규칙': 손절선 · 200일선 · 둘째 박스부터 고점 −${P(HOLD_TRAIL)}) ② <b>정리 검토</b>: 산 이유가 깨짐 = RS ${RS_LEADER} 아래(주도주에서 밀려남) · 3·4단계 · 베이스 이탈 ③ <b>보유 유지</b>. 묶음 안에서는 파는 선에 가까운 순이고, 다음 할 일에 지금 가장 먼저 걸리는 파는 선과 거리, 매수가가 있으면 산 박스 · 손익 % · R 배수를 적습니다. 시장이 <b>방어</b>여도 보유는 이 규칙대로이고 한꺼번에 팔지 않습니다(방어는 새 매수만 막음).<br>
 <b>정리 검토 근거</b>(2021-12부터 2026-11까지 3층 매수 후보 275건, 그때 손절선 규칙, 최대 250일, 신호가 난 날 종가에 팖): 손절선만 평균 +8.9%(중앙 −4.3%, 진 거래 −8.3%, 보유 45일) · RS ${RS_LEADER} 아래면 정리 +8.3%(−2.9%, −6.9%, 30일). 수익은 비슷하고 손실과 돈이 묶이는 기간이 줄어듭니다. 자리 10개로 나눠 산 모의 포트폴리오에서 연 +22.9% · 최대 낙폭 −26.3% 대 +22.2% · −27.5%(비슷), 2024-07 조정 −16.2% 대 −11.3%, 2025-04 급락 −6.6% 대 −3.7%. 들고 있는 동안 RS ${RS_LEADER} 아래인 날은 그 뒤 60일이 100종목 평균보다 −2.4%(아닌 날 +6.0%)였습니다. "주도 산업 밖"은 RS 조건과 81%의 날 같은 답이고 더해 주는 것이 해마다 바뀌어 정리 조건에 넣지 않았습니다.</td></tr>
 <tr><td>파는 규칙</td><td><b>처음 손절선은 어느 박스에서 샀든 지킵니다.</b> 처음 손절선 = 매수일 시점의 구조 손절선과 매수가 −${P(STOP_MAX)} 중 높은 쪽 · 1R = 매수가 − 처음 손절선. 그 뒤로는 <b>200일선을 넘은 뒤 몇째 박스에서 샀나</b>로 나눕니다.<br>
 ① <b>첫 박스</b>(200일선을 넘은 뒤 첫 박스 돌파, 그 전에 산 것 포함): 200일선 아래로 마감할 때까지 들고 갑니다. 종가가 +${BE_R}R에 닿으면 손절선을 본전(매수가)으로 올립니다.<br>
@@ -3456,11 +3456,11 @@ function buildHelp() {
 <b>매수가·매수일</b>은 크게 보기 위 칸에 넣습니다(이 브라우저에만 저장, 설정 링크로 다른 기기에 함께 옮겨짐). 매수가가 없으면 지금 <b>구조 손절선</b>(마지막으로 확정된 수축의 저점 바로 아래 1%: 기준 베이스는 지금 베이스 → 마지막으로 돌파한 베이스 → 최근 26주, 그 안에 최근 10일 조용한 구간이 있으면 그 저점)과 200일선을 씁니다.<br>
 크게 보기 차트에 주황 점선 "손절"(본전이면 "손절(본전)", 둘째 박스부터 더 높으면 "고점 −${P(HOLD_TRAIL)}"), 회색 "매수", 첫 박스면 점선 "+${BE_R}R → 본전"을 그립니다. 200일선은 초록 선 그대로입니다. 선 근처에 마우스를 올리면 근거가 보입니다. "다음 할 일" 칸 제목을 누르면 파는 선에 가까운 보유 종목부터 놓습니다(이미 아래면 맨 위).<br>
 <b>근거</b>(2026-12-06, 실제 나스닥100 구성 2007-2026, RS ${RS_LEADER}+ · 주도 산업 · 시장 공격·대기 + 방어 때 첫 박스 돌파 407건, 자리 10개, 빈 자리 현금 이자): 이 규칙 연 +12.5% · 최대 낙폭 −23.8% 대 예전 따라 올리는 손절선 +7.3% · −28.9% · 모두 200일선까지 +11.8% · −30.2%. 첫 박스는 고점 −${P(HOLD_TRAIL)}와 200일선이 건당 비슷해(+13.0% 대 +12.7%) 길게 맡깁니다. 둘째·셋째 박스는 처음 손절 없이 −${P(HOLD_TRAIL)}면 +18.1% 대 200일선 +14.2%였지만 처음 손절을 남기면 +13.4%로 비슷해집니다(이득의 상당 부분이 넓은 손절에서 옴). 그래도 처음 손절을 지키는 쪽을 택했습니다. −15% · −25%보다 −${P(HOLD_TRAIL)}가 두 시기 모두 낫거나 같았고, 돌파 날 200일선 이격도로 나누는 기준은 필요 없었습니다(둘째 박스부터는 거의 모두 20% 넘게 떠 있음).</td></tr>
-<tr><td>갈아타기 참고</td><td>한 번에 들고 있는 종목은 <b>${HOLD_SLOTS}개까지</b>(한 종목 ${P(1 / HOLD_SLOTS)})로 봅니다. 보유 점검 제목 줄에 <b>자리 n/${HOLD_SLOTS}</b>(팔기 종목은 뺌). 자리가 다 찼는데 살 자리 온 매수 후보(3층 매수 후보 중 돌파 매수 범위, 시장 공격·대기 · 방어 때는 첫 박스 돌파)가 있으면 제목 줄에 후보(RS 높은 순 3개)와 보유 중 <b>RS가 가장 낮은 종목</b>을 적고, 그 종목의 다음 할 일에 "갈아타기 참고"를 붙입니다. <b>규칙이 아니라 경향</b>입니다. 그때마다 따져 보세요: 며칠 전에 산 종목인가, 새 후보가 들고 있는 것보다 정말 강한가, 이익이 크게 쌓여 지금 팔면 세금이 큰가.<br>
+<tr><td>갈아타기 참고</td><td>한 번에 들고 있는 종목은 <b>${HOLD_SLOTS}개까지</b>(한 종목 ${P(1 / HOLD_SLOTS)})로 봅니다. 보유 표에서 팔기 아닌 첫 묶음 줄에 <b>자리 n/${HOLD_SLOTS}</b>(팔기 종목은 뺌). 자리가 다 찼는데 살 자리 온 매수 후보(3층 매수 후보 중 돌파 매수 범위, 시장 공격·대기 · 방어 때는 첫 박스 돌파)가 있으면 보유 중 <b>RS가 가장 낮은 종목</b>의 다음 할 일에 "갈아타기 참고"와 괄호에 후보(RS 높은 순 3개)를 붙입니다. <b>규칙이 아니라 경향</b>입니다. 그때마다 따져 보세요: 며칠 전에 산 종목인가, 새 후보가 들고 있는 것보다 정말 강한가, 이익이 크게 쌓여 지금 팔면 세금이 큰가.<br>
 <b>근거</b>(2026-12-06, 같은 407건, 자리 ${HOLD_SLOTS}개, 수수료 한쪽 0.25%, 한국 해외주식 양도소득세 22% · 250만 원 공제를 넣은 세후, 2007-2026): RS 가장 낮은 보유와 갈아타면 연 +14.7% · 최대 낙폭 −38.0%(1년 8.9번) 대 안 갈아타면 +9.6% · −39.7%(1년 8.8번 자리가 차서 못 삼), 같은 조건의 QQQ 그냥 보유 +14.1% · −53.4%. 20년 중 13년 나았고 앞뒤 두 시기 모두 나았지만, 못한 해(2007 · 2010 · 2020 · 2023)의 공통점은 찾지 못해 규칙으로 두지 않았습니다.</td></tr>
 <tr><td>관심 계획 손절선</td><td>★ 관심 종목의 크게 보기 차트에는 "계획 손절" 점선을 그립니다. 피벗 돌파 때 사면(돌파 매수 범위면 지금 가격) 어디서 끊을지 미리 보는 선이고, 근거는 마우스를 올리면 보입니다. 손절선이 현재가 위이거나 피벗이 임박하지 않고 멀면 계획선은 그리지 않고, 지금 사면 어디서 끊는지 "구조 손절" 선만 보여 줍니다.</td></tr>
 <tr><td>경고</td><td>팔기 · 정리 검토 종목은 줄 왼쪽에 주황 띠가 생기고 고정 바에 "팔기 n · 정리 n"으로 나옵니다. 꼬리표 칸에는 <span class="wtag">실적 D-n</span>(${EARN_WARN_DAYS}일 안 발표)만 주황으로 붙습니다. 예전 경고 <b>50일선 아래 · 20일선 아래 · 돌파 피벗 아래</b>는 지웠습니다. 들고 있는 동안 그 경고가 뜬 날과 안 뜬 날의 다음 60일이 50일선 +2.1% 대 +4.0%(약함), 20일선(돌파 20일 안) +9.7% 대 +3.1%(오히려 반대), 돌파 피벗 +5.7% 대 +4.6%(차이 없음)로 다음 수익을 가르지 못했고, 그때 팔면 평균 수익만 깎였습니다(2단계 돌파의 81%가 60일 안에 한 번은 피벗 아래로 내려오는 흔한 되돌림).</td></tr>
-<tr><td>★ 관심 점검</td><td><b>언제 사나.</b> 3층 매수 후보와 같은 조건으로 네 묶음: ① <b>매수 후보</b>(3층 매수 후보와 같음: 돌파 → 임박) ② <b>자리 기다림</b>(주도 산업의 주도주인데 아직 살 자리 전, 피벗에 가까운 순) ③ <b>조건 기다림</b>(2단계지만 주도 산업 밖이거나 RS ${RS_LEADER} 아래, 다음 할 일에 빠진 조건) ④ <b>사지 않음</b>(1·3·4단계 · 이탈 · 상장 초기, 눌러서 접기).</td></tr>
+<tr><td>★ 관심 (아래 표)</td><td><b>언제 사나.</b> 3층 매수 후보와 같은 조건으로 네 묶음: ① <b>매수 후보</b>(3층 매수 후보와 같음: 돌파 → 임박) ② <b>자리 기다림</b>(주도 산업의 주도주인데 아직 살 자리 전, 피벗에 가까운 순) ③ <b>조건 기다림</b>(2단계지만 주도 산업 밖이거나 RS ${RS_LEADER} 아래, 다음 할 일에 빠진 조건) ④ <b>사지 않음</b>(1·3·4단계 · 이탈 · 상장 초기, 눌러서 접기).</td></tr>
 <tr><td>⚙ 설정 › 내 종목</td><td>티커로 넣고 빼기(나스닥100 종목만), 전체 지우기, <b>설정 링크 복사</b>.</td></tr>
 <tr><td>저장과 기기 간 이동</td><td>내 종목은 <b>이 브라우저에만</b> 저장되고 GitHub(공개 저장소)로는 보내지 않습니다. 바꾼 뒤 '설정 링크 복사'로 만든 링크를 다른 기기에서 한 번 여세요. 링크의 # 뒤 내용은 서버로 전송되지 않습니다. 링크를 연 기기의 내 종목은 링크 내용으로 바뀝니다.</td></tr>
 <tr><td>무살 연결</td><td>⚙ 설정 › 내 종목 아래 <b>Google로 로그인</b>. 매매 일지 웹앱 <b>트레이딩:무살</b>과 같은 계정이고 같은 주소(arangpa-cyber.github.io)라, 이 브라우저에서 무살에 로그인돼 있으면 여기서도 이미 로그인 상태입니다(로그아웃도 함께). 무살 기록은 <b>읽기만</b> 합니다. 달러 기록은 자산명을 티커로 적은 것만 맞춥니다(앞의 영문 티커만 봄). 원화 기록은 5층 김진 탭의 한국 종목과 이름(예: 삼성SDS) 또는 6자리 코드(018260)로 맞추고, 날짜는 체결한 한국 날짜 그대로입니다. 원화로 산 코인(BTC · 비트코인)은 달러 차트에 그날 원/달러로 나눠 붙입니다(김치 프리미엄만큼 어긋날 수 있음). 대시보드에 없는 종목은 설정에 이름만 나옵니다.<br>
