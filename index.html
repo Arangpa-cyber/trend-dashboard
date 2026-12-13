@@ -574,7 +574,7 @@ function myLink() {
 // 무살에 안 판 건이 있는 종목은 ★★ 보유로 넣고(다 팔면 빠짐), 4층 팔기 = 그 건의 무살 손절가 아래(대시보드가 올리지 않음, +2R 도달·구조 손절선은 알림만).
 const SB_URL = "https://vwwrazzwzbaqfvsasvhb.supabase.co", SB_KEY = "sb_publishable_R2wol6cddrX_LKVn0vWUhw_THQ8AUic";
 let SB = null, MU = null, MU_USER = null, MU_EMAIL = "", MU_ERR = "", MU_BUSY = false;
-const MU_WHY = { stopLossHit: "손절가 도달", rangeBreakdown: "박스권 이탈", maBreakdown: "이평선 이탈", strengthSell: "강세 매도" };
+const MU_WHY = { stopLossHit: "손절가 도달", rangeBreakdown: "박스권 이탈", maBreakdown: "이평선 이탈", scenarioBreak: "시나리오 이탈", strengthSell: "강세 매도" };
 const muWhy = (s) => (s.sellReasons || []).map((k) => MU_WHY[k]).filter(Boolean).join(" · ") || s.legacyReason || "";
 const muKey = (name) => { const m = String(name || "").trim().toUpperCase().match(/^[A-Z][A-Z0-9.\-]{0,6}(?![A-Z0-9])/); return m ? m[0] : ""; };
 // 무살 자산명 · 통화 → 대시보드 기호(못 맞추면 "")
