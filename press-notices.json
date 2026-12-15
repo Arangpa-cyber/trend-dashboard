@@ -1,6 +1,15 @@
 {
- "checkedAt": "2026-12-08",
+ "checkedAt": "2026-12-15",
  "items": [
+  {
+   "id": "press-nasdaqannouncesannualreconstitutionofthenasdaq100index",
+   "date": "2026-12-11",
+   "kind": "press",
+   "title": "Nasdaq Announces Annual Reconstitution of the Nasdaq-100 Index®",
+   "url": "https://www.nasdaq.com/press-release/nasdaq-announces-annual-reconstitution-nasdaq-100-indexr-2026-12-12",
+   "source": "Nasdaq, Inc. (GlobeNewswire)",
+   "detail": "연말 정기 변경: 편입 ANT(앤트로픽) · GM · HLT · KMB · MDLN(메드라인), 편출 ALNY · CRWV · DXCM · MCHP · ODFL, 26-12-21 장 시작 전 적용"
+  },
   {
    "id": "press-anthropicpbctojointhenasdaq100indexinclusiontocoincidewithannualdecemberreconsti",
    "date": "2026-12-03",
