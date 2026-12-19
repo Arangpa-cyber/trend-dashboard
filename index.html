@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-12-19 21:55</title>
+<title>추세 대시보드 v26-12-19 22:14</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -179,8 +179,20 @@
   table.flow .ld { font-size: 12px; font-weight: 700; margin-left: 2px; white-space: nowrap; }
   table.flow td.ldr { white-space: normal; min-width: 180px; }
   table.flow td.rs40 .spark { display: inline-block; vertical-align: middle; margin-right: 6px; }
-  table.flow tr.gx td { background: var(--bg); white-space: normal; font-size: 12px; line-height: 1.9; padding: 8px 14px 10px; }
+  table.flow tr.gx td { background: var(--bg); white-space: normal; font-size: 12px; line-height: 1.5; padding: 10px 12px; }
   table.flow .gt { font-weight: 700; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .gx-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
+  .gxc { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0; transition: border-color .15s; }
+  .gxc:hover { border-color: var(--accent); }
+  .gxc.ldr { border-left: 3px solid var(--text); }
+  .gxc-h { display: flex; align-items: baseline; gap: 6px; font-size: 12px; line-height: 1.3; white-space: nowrap; }
+  .gxc-h .gxc-t { font-weight: 800; }
+  .gxc-h .gxc-rs { font-size: 11px; color: var(--sub); }
+  .gxc-h .gxc-rs b { color: var(--text); }
+  .gxc-h .gxc-pc { margin-left: auto; font-size: 11px; }
+  .gxc-sp svg { width: 100%; height: auto; display: block; }
+  .gxc-p { font-size: 11px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 900px) { .gx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .chg-up { color: var(--up); font-weight: 700; } .chg-down { color: var(--down); font-weight: 700; }
   .muted { color: var(--sub); }
   /* 일봉 메모: 마우스 올림 상자 · 쓰기 칸 · 크게 보기 아래 목록 (분홍 = 메모 하나의 뜻) */
@@ -282,7 +294,9 @@
     table.ltable td[data-k="rs"]::before, table.ltable td.num::before { content: attr(data-l); display: block; font-size: 10px; color: var(--sub); font-weight: 400; }
     table.flow td.rs40 .spark, table.flow td.ldr .nm, table.flow .sbar { display: none; } table.flow td.ldr { min-width: 0; }   /* 휴대폰: 2층은 숫자만(흐름 그래프 · 주도주 이름 · 단계 막대 숨김, 이름은 행을 펼치면 보임) */
     table.flow th, table.flow td { padding: 6px 5px; } table.flow th, table.flow td:nth-child(2) { white-space: normal; word-break: keep-all; }
-    table.flow tr.gx td { display: table-cell; }
+    table.flow tr.gx td { display: table-cell; padding: 8px; }
+    .gx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .gxc { padding: 6px 7px; }
   }
   .spark { display: block; }
 
@@ -387,7 +401,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-19 21:55</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-19 22:14</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -2580,18 +2594,20 @@ const chgSpan = (c, zero) => (c > 0 ? '<span class="chg-up">▲' + c + "</span>"
 const stageCounts = (v, g) => { const st = [0, 0, 0, 0, 0]; if (v) Object.values(v.info).forEach((x) => { if (!g || TICKERS[x.t].group === g) st[x.cls && x.cls.rg ? x.cls.rg.r : 0]++; }); return st; };
 // 산업 안 종목의 단계 분포 막대 (1 회색 · 2 초록 · 3 주황 · 4 회청색)
 const stageBar = (st, W) => '<span class="sbar" style="width:' + W + 'px">' + [1, 2, 3, 4].map((r) => (st[r] ? '<i class="s' + r + '" style="flex:' + st[r] + '"></i>' : "")).join("") + "</span>";
-// 2층 산업 행을 누르면 펼쳐지는 줄: 단계별 종목(2단계는 위치까지) · 상장 초기
+// 2층 산업 행을 누르면 펼쳐지는 줄: 종목별 1년 미니차트 가로 카드 그리드 (주도주 RS 80+ 왼쪽 굵은 줄)
 function groupDetail(x) {
-  const tk = (t, extra) => '<span class="gt" data-t="' + t + '">' + t + "</span>" + (extra ? '<span class="muted"> ' + extra + "</span>" : "");
-  const members = UNIVERSE.find(([g]) => g === x.g)[1].map(([t]) => VIEW.info[t]).filter((y) => y && y.cls);
-  const rows = [2, 1, 3, 4].map((r) => {
-    const ys = members.filter((y) => y.cls.rg && y.cls.rg.r === r).sort((a, b) => orderOf(a.cls) - orderOf(b.cls) || b.rs - a.rs);
-    return ys.length ? "<div>" + stageDot(r) + "<b>" + r + "단계 " + RG_NAME[r] + "</b> " + ys.map((y) => tk(y.t, r === 2 ? POS_NAME[y.cls.pos] + (posQual(y.cls) ? "·" + posQual(y.cls) : "") : "")).join(", ") + "</div>" : "";
+  const members = UNIVERSE.find(([g]) => g === x.g)[1].map(([t]) => VIEW.info[t]).filter((y) => y && y.cls)
+    .sort((a, b) => (b.rs ?? -1) - (a.rs ?? -1) || orderOf(a.cls) - orderOf(b.cls));
+  const cards = members.map((y) => {
+    const ldr = y.rs != null && y.rs >= RS_LEADER;
+    const rsTxt = y.rs == null ? "-" : "<b>" + y.rs + "</b>";
+    return '<div class="gxc' + (ldr ? " ldr" : "") + '" data-t="' + y.t + '" title="' + TICKERS[y.t].name + " · " + strip(posLabel(y.cls) + " · " + reasonOf(y)) + '">' +
+      '<div class="gxc-h"><span class="gxc-t">' + y.t + '</span><span class="gxc-rs">RS ' + rsTxt + '</span><span class="gxc-pc">' + pcCell(y.t) + "</span></div>" +
+      '<div class="gxc-sp">' + sparkSvg(y.d, 190, pivOf(y), 252, 46) + "</div>" +
+      '<div class="gxc-p">' + posCell(y) + "</div></div>";
   }).join("");
-  const yg = members.filter((y) => isYoung(y.cls));
-  const ygTxt = yg.length ? '<div title="' + YOUNG_TIP + '">' + stageDot(0) + "<b>상장 초기</b> " + yg.map((y) => tk(y.t, y.d.length + "일 · " + POS_NAME[y.cls.pos])).join(", ") + "</div>" : "";
-  return rows + ygTxt +
-    '<div class="muted">아래 3층 종목 표가 이 산업만 보여 줍니다 · 행을 다시 누르면 해제</div>';
+  return '<div class="gx-grid">' + cards + "</div>" +
+    '<div class="muted">카드를 누르면 크게 보기 · 왼쪽 굵은 줄 = 주도주(RS ' + RS_LEADER + "+) · 아래 3층 종목 표가 이 산업만 보여 줍니다 · 행을 다시 누르면 해제</div>";
 }
 function renderFlow() {
   const body = document.getElementById("flowBody");
@@ -2617,7 +2633,7 @@ function renderFlow() {
     selectedGroup = selectedGroup === tr.dataset.g ? null : tr.dataset.g;
     renderFlow(); renderStocks(); renderSticky();
   }));
-  body.querySelectorAll(".gt[data-t]").forEach((s) => s.addEventListener("click", (e) => { e.stopPropagation(); openModal(s.dataset.t); }));
+  body.querySelectorAll(".gxc[data-t], .gt[data-t]").forEach((s) => s.addEventListener("click", (e) => { e.stopPropagation(); openModal(s.dataset.t); }));
 }
 document.querySelectorAll("table.flow th[data-k]").forEach((th) => th.addEventListener("click", () => {
   const k = th.dataset.k;
@@ -2648,8 +2664,8 @@ function longLine(lo, hi, ml, cLast, lbl) {
 // 종가 선(days, 기본 6개월 · 종목 표는 1년, 200일선 위 빨강 · 아래 파랑) + 200일선(초록) + 피벗(주황 점선) (작은 SVG)
 // 50일선은 2026-12-08 지움(판단에 안 씀, 사용자 결정). 종가 선 색도 50일선 기준에서 200일선 기준으로(= 파는 선 위·아래)
 const pivOf = (x) => (x.cls && x.cls.pivot ? x.cls.pivot : x.lp ? x.lp.top : null);
-function sparkSvg(d, W = 120, piv, days = SHOW_DAYS) {
-  const H = 34, n = Math.min(days, d.length), cl = d.map((r) => r.c);
+function sparkSvg(d, W = 120, piv, days = SHOW_DAYS, H = 34) {
+  const n = Math.min(days, d.length), cl = d.map((r) => r.c);
   const c = cl.slice(-n), m2 = smaArr(cl, 200).slice(-n);
   const all0 = c.concat(piv ? [piv] : []);
   const L = longLine(Math.min(...all0), Math.max(...all0), m2, c[n - 1], "200일");
