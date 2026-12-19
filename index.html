@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-12-19 22:34</title>
+<title>추세 대시보드 v26-12-19 23:35</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -401,7 +401,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-19 22:34</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-19 23:35</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -1022,14 +1022,14 @@ function signalHtml(m) {
     '<div class="next"><span class="lbl">바뀌는 때</span> ' + next + "</div>";
 }
 
-// 오닐식 가중 상대강도 점수 (최근 3개월 2배 가중)
+// 오닐식 가중 상대강도 점수 (최근 3개월 2배 가중, 로그 수익률 기하평균 근사: 1년 전 폭등이 최근 폭락을 덮지 않게)
 // 12개월(252거래일) 전 종가가 있어야 계산: 상장 1년이 안 된 종목은 다른 종목과 같은 기준이 아니라 RS를 매기지 않음(순위에서도 빠짐)
 const RS_FULL = 252;
 function rsScore(d, shift) {
   const i = d.length - 1 - shift;
   if (i < RS_FULL) return null;
   const c = d[i].c;
-  return 0.4 * (c / d[i - 63].c) + 0.2 * (c / d[i - 126].c) + 0.2 * (c / d[i - 189].c) + 0.2 * (c / d[i - 252].c);
+  return 0.4 * Math.log(c / d[i - 63].c) + 0.2 * Math.log(c / d[i - 126].c) + 0.2 * Math.log(c / d[i - 189].c) + 0.2 * Math.log(c / d[i - 252].c);
 }
 function ratings(scores) {
   const arr = Object.entries(scores).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);
@@ -1343,7 +1343,7 @@ function computeView(k) {
     const avg = (f) => { const v = ts.map((t) => f(info[t])).filter((z) => z != null); return v.length ? v.reduce((s, z) => s + z, 0) / v.length : 0; };   // RS 없는 상장 초기 종목은 평균에서 뺌
     const h = hist.map((r) => { const v = ts.filter((t) => r[t] != null); return v.length ? v.reduce((s, t) => s + r[t], 0) / v.length : null; });
     return { g, n: ts.length, rs: avg((x) => x.rs), rsThen: avg((x) => x.rsThen ?? x.rs), hist: h,
-             leaders: ts.filter((t) => info[t].rs >= RS_LEADER), st: [0, 1, 2, 3, 4].map((r) => ts.filter((t) => info[t].cls && (info[t].cls.rg ? info[t].cls.rg.r : 0) === r).length) };
+             leaders: ts.filter((t) => info[t].rs >= RS_LEADER && !(info[t].cls && info[t].cls.rg && info[t].cls.rg.r >= 3)), st: [0, 1, 2, 3, 4].map((r) => ts.filter((t) => info[t].cls && (info[t].cls.rg ? info[t].cls.rg.r : 0) === r).length) };
   }).filter((x) => x.n && x.g !== SOLO_G);   // 단독은 2층 표에 넣지 않음
   groups.sort((a, b) => b.rs - a.rs);
   groups.forEach((x, i) => { x.rank = i + 1; });
@@ -2540,20 +2540,23 @@ function renderNotices() {
     "<br>보유 종목 비교: 매일 QQQ 보유 종목을 대시보드 목록과 비교" + (NDXW_SRC_AT ? " (마지막 " + esc(NDXW_SRC_AT) + ")" : "") + "</div>";
 }
 let FLOW_SORT = { k: "lr", dir: 1 };   // 기본: 주도 산업 순위
-// ═════ 2층 주도 산업 (2026-11-20) ═════
-// 순위 = 주도주(RS 80+) 비율(RS 80+ 종목 수 ÷ RS 있는 종목 수) · 같으면 산업 평균 RS가 높은 쪽 · 이 순위의 10거래일 평균으로 줄 세움.
-// 위 LEAD_IN(5)위 안에 들면 주도 산업, LEAD_OUT(7)위 밖으로 밀려야 빠짐(경계에서 매일 들락날락하지 않게).
+// ═════ 2층 주도 산업 (2026-11-20, 2026-12-19 안 B 개편) ═════
+// 순위 = 1·2단계(3·4단계 꺾인 종목 제외)이면서 주도주(RS 80+) 비율 · 같으면 산업 평균 RS가 높은 쪽 · 이 순위의 10거래일 평균으로 줄 세움.
+// 위 LEAD_IN(5)위 안에 들고 1·2단계 RS 80+가 1종목 이상이면 진입, LEAD_OUT(7)위 밖으로 밀리거나 1·2단계 RS 75+가 0종목이면 이탈.
 // 종목 수와 관계없이 모든 산업(1-2종목 산업도 순위에 넣고 판단은 보는 사람이: 기회를 놓치지 않게, 사용자 결정).
-// 근거(2026-11-20 시험, 2021-12부터 2026-11까지 22개 산업(2026-11-21부터 20개 + 단독), 날마다 그날까지 데이터로, 2단계 · RS 80+ 돌파 145건 · 시장 공격·대기 · 모의 60일 −10% 손절):
-//   주도 산업 안 99건 +12.5% · 밖 46건 +1.5%(차이 +10.9%, 2021-2023 +6.3% · 2024-2026 +12.4%) · 주도 산업 종목 다음 60일 시장 대비 +6.1%.
-//   예전 점수(주도주 비율 순위 + 평균 RS 200일 변화 순위) +10.8% · +6.1%와 같아 단순한 쪽으로(평균 RS 200일 변화만은 +6.5%).
-//   묶음 확인: 같은 크기 무작위 묶음 500번 중앙 +2.0%(지금 묶음이 97%보다 큼) · 상관관계로 자동 묶음 +9.4% · 큰 묶음 6개 +4.1%.
-//   규칙 값을 바꿔도(위 3·5·7곳, 이탈 5·7·9위, 평균 1·10·20일) +9%에서 +12%. 동률(5위 자리에서 비율이 같은 날 42%)은 예전엔 목록 앞 산업이 이겼음.
-const LEAD_IN = 5, LEAD_OUT = 7, LEAD_SMOOTH = 10, RS_CHG_D = 200, LEAD_PATH = 450, LEAD_NEW = 5;
+// 근거(2026-12-19, 추세 추종 홀드 12-06 파는 규칙, 실제 나스닥100 구성 2007-2026):
+//   주도 산업 안 +11.3% · 밖 +3.6%(차이 +7.7%p, 20년 중 19년 승, 자리 5개 연 +17.4%·-35.5% · 자리 10개 +14.8%·-25.6%).
+//   예전(선형 RS · 전체 RS 80+ · 최소 자격 없음): 안-밖 +4.8%p(16/20년), 3·4단계 꺾인 산업이 주도 산업에 남는 문제 해결.
+const LEAD_IN = 5, LEAD_OUT = 7, LEAD_SMOOTH = 10, LEAD_KEEP_RS = 75, RS_CHG_D = 200, LEAD_PATH = 450, LEAD_NEW = 5;
 let LEAD = null;
 function computeLead() {
   if (!VIEW) return null;
   const RC = {}, rate = (s) => RC[s] || (RC[s] = (() => { const sc = {}; STOCKS.forEach((t) => { if (DATA[t]) sc[t] = rsScore(DATA[t], s); }); return ratings(sc); })());
+  const okSt = (t, s) => {
+    const inf = VIEW.info[t], rg = inf && inf.cls && inf.cls.rg;
+    const st = !rg ? null : s === 0 ? rg.r : (rg.hist && rg.hist[rg.hist.length - 1 - s]);
+    return st == null || st <= 2;
+  };
   const GS = UNIVERSE.filter(([g]) => g !== SOLO_G).map(([g, it]) => ({ g, ts: it.map(([t]) => t).filter((t) => DATA[t]) }));   // 단독은 순위 밖
   const maxLen = Math.max(...GS.flatMap((x) => x.ts.map((t) => DATA[t].length)));
   const SMAX = Math.min(LEAD_PATH + LEAD_SMOOTH, Math.max(0, maxLen - 1 - RS_FULL));   // 일봉이 허락하는 만큼 거슬러 계산
@@ -2561,8 +2564,12 @@ function computeLead() {
   const raw = [];
   for (let s = 0; s <= SMAX; s++) {
     const now = rate(s);
-    const row = GS.map(({ ts }) => { const a = ts.filter((t) => now[t] != null), n80 = a.filter((t) => now[t] >= RS_LEADER).length;
-      return { n80, nr: a.length, r80: a.length ? n80 / a.length : null, rsAvg: avgOf(a, now) }; });
+    const row = GS.map(({ ts }) => {
+      const a = ts.filter((t) => now[t] != null);
+      const n80 = a.filter((t) => now[t] >= RS_LEADER && okSt(t, s)).length;
+      const n75 = a.filter((t) => now[t] >= LEAD_KEEP_RS && okSt(t, s)).length;
+      return { n80, n75, nr: a.length, r80: a.length ? n80 / a.length : null, rsAvg: avgOf(a, now) };
+    });
     row.map((r, j) => [r, j]).filter(([r]) => r.r80 != null).sort((x, y) => y[0].r80 - x[0].r80 || y[0].rsAvg - x[0].rsAvg).forEach(([r], k) => (r.sc = -k));
     raw.push(row);
   }
@@ -2576,8 +2583,8 @@ function computeLead() {
   for (let s = start; s >= 0; s--) {   // 오래된 날부터 오늘까지: 들어오고 빠지는 것을 차례로 따라가며 머문 날 수를 셈
     ord = GS.map((_, j) => [sm(s, j), j]).filter(([v]) => v != null).sort((x, y) => y[0] - x[0]).map(([, j]) => j);
     const pos = new Map(ord.map((j, r) => [j, r])), next = new Set();
-    for (const j of cur) if (pos.has(j) && pos.get(j) < LEAD_OUT) next.add(j);
-    for (const j of ord.slice(0, LEAD_IN)) next.add(j);
+    for (const j of cur) if (pos.has(j) && pos.get(j) < LEAD_OUT && raw[s][j].n75 >= 1) next.add(j);
+    for (const j of ord.slice(0, LEAD_IN)) if (raw[s][j].n80 >= 1) next.add(j);
     GS.forEach((_, j) => (days[j] = next.has(j) ? days[j] + 1 : 0)); cur = next;
   }
   const by = {}; ord.forEach((j, r) => (by[GS[j].g] = Object.assign({}, raw[0][j], { rank: r + 1, lead: cur.has(j), days: days[j], capped: days[j] > start })));
@@ -2608,7 +2615,7 @@ function groupDetail(x) {
   const members = UNIVERSE.find(([g]) => g === x.g)[1].map(([t]) => VIEW.info[t]).filter((y) => y && y.cls)
     .sort((a, b) => (b.rs ?? -1) - (a.rs ?? -1) || orderOf(a.cls) - orderOf(b.cls));
   const cards = members.map((y) => {
-    const ldr = y.rs != null && y.rs >= RS_LEADER;
+    const ldr = y.rs != null && y.rs >= RS_LEADER && !(y.cls.rg && y.cls.rg.r >= 3);
     const rsTxt = y.rs == null ? "-" : "<b>" + y.rs + "</b>";
     return '<div class="gxc' + (ldr ? " ldr" : "") + '" data-t="' + y.t + '" title="' + TICKERS[y.t].name + " · " + strip(posLabel(y.cls) + " · " + reasonOf(y)) + '">' +
       '<div class="gxc-h"><span class="gxc-t">' + y.t + '</span><span class="gxc-rs">RS ' + rsTxt + '</span><span class="gxc-pc">' + pcCell(y.t) + "</span></div>" +
@@ -2616,7 +2623,7 @@ function groupDetail(x) {
       '<div class="gxc-p">' + posCell(y) + "</div></div>";
   }).join("");
   return '<div class="gx-grid">' + cards + "</div>" +
-    '<div class="muted">카드를 누르면 크게 보기 · 왼쪽 굵은 줄 = 주도주(RS ' + RS_LEADER + "+) · 아래 3층 종목 표가 이 산업만 보여 줍니다 · 행을 다시 누르면 해제</div>";
+    '<div class="muted">카드를 누르면 크게 보기 · 왼쪽 굵은 줄 = 주도주(1·2단계 RS ' + RS_LEADER + "+) · 아래 3층 종목 표가 이 산업만 보여 줍니다 · 행을 다시 누르면 해제</div>";
 }
 function renderFlow() {
   const body = document.getElementById("flowBody");
@@ -3442,13 +3449,13 @@ function buildHelp() {
 <h3 id="h-flow">2층 · 산업 <small>주도 산업은 어디인가</small></h3>
 <p>나스닥100 종목을 20개 산업(+ 단독 2종목)으로 묶어 <b>주도 산업</b>(산업 안에서 주도주 비율이 높은 산업, 곧 여러 종목에 동시에 돈이 들어오는 산업)을 찾습니다. 시장이 좋을 때 큰 수익은 주도 산업의 주도주에서 나옵니다(오닐·미너비니). 왼쪽에 <b>굵은 줄</b>이 있는 행이 주도 산업입니다. 칸 제목을 누르면 그 칸으로 정렬하고, <b>행을 누르면 펼쳐져</b> 그 산업 종목을 단계별로(2단계는 위치까지) 보여 주며 3층 종목 표도 그 산업만 보여 줍니다(다시 누르면 풀림).</p>
 <table>
-<tr><td>순위</td><td>주도 산업 순위. <b>주도주 비율</b>(RS ${RS_LEADER} 이상 종목 수 ÷ RS가 있는 종목 수) 순서이고, 같으면 산업 평균 RS가 높은 쪽을 위에 놓습니다. 이 순위의 최근 ${LEAD_SMOOTH}거래일 평균으로 줄 세웁니다.</td></tr>
+<tr><td>순위</td><td>주도 산업 순위. <b>주도주 비율</b>(1·2단계이면서 RS ${RS_LEADER} 이상인 종목 수 ÷ RS가 있는 종목 수, 3·4단계 제외) 순서이고, 같으면 산업 평균 RS가 높은 쪽을 위에 놓습니다. 이 순위의 최근 ${LEAD_SMOOTH}거래일 평균으로 줄 세웁니다.</td></tr>
 <tr><td>산업</td><td>산업 이름과 종목 수. 주도 산업이면 옆에 <b>며칠째</b>인지 적습니다(거래일 기준, 들어온 지 ${LEAD_NEW}일이 안 됐으면 "진입").</td></tr>
-<tr><td>주도주</td><td>산업 안 종목 중 RS ${RS_LEADER} 이상(주도주) 수 / RS가 있는 종목 수와 그 이름. 순위의 근거입니다.</td></tr>
+<tr><td>주도주</td><td>산업 안 종목 중 1·2단계이면서 RS ${RS_LEADER} 이상(주도주) 수 / RS가 있는 종목 수와 그 이름. 순위의 근거입니다.</td></tr>
 <tr><td>평균 RS<br>(200일 전 → 지금)</td><td>산업 종목들의 평균 RS가 200거래일 전에서 지금으로 어떻게 바뀌었나(예: <span class="muted">25 →</span> <b class="chg-up">73</b> = 200일 동안 평균 RS가 25에서 73으로 오름, 빨강은 오름 · 파랑은 내림). 작은 선은 그 사이 흐름입니다. 많이 오를수록 강해지는 산업입니다. <b>순위에는 쓰지 않는 참고</b>입니다(26-11-20에 순위에서 뺌: 주도주 비율만으로 결과가 같았음).</td></tr>
 <tr><td>2단계</td><td>산업 안 종목의 단계 분포 막대(1 회색 · 2 초록 · 3 주황 · 4 회청색)와 2단계 상승기 종목 수 / 전체. 그 산업에서 지금 살 수 있는 단계의 종목이 몇 개인지 봅니다(순위에는 안 씀).</td></tr>
 </table>
-<p><b>주도 산업이 되는 규칙</b>: 순위 ${LEAD_IN}위 안에 들면 주도 산업, ${LEAD_OUT}위 밖으로 밀려야 빠집니다(경계에서 매일 들락날락하지 않게). 종목 수와 관계없이 모든 산업이 대상입니다. 그래서 주도 산업은 보통 5-7곳입니다. 2종목 산업(반도체 설계 소프트웨어 · 에너지)은 둘이 실제로 함께 움직여 순위에 넣습니다. 짝이 없는 <b>단독</b> 종목(AAPL · MSTR · TSLA)은 순위에 넣지 않습니다(1종목이면 그 종목 RS가 곧 산업 순위라, 22개 체제에서 5년 중 56%의 날 주도 산업 한 자리를 차지했음).</p>
+<p><b>주도 산업이 되는 규칙</b>(26-12-19 개편): 순위 ${LEAD_IN}위 안에 들고 1·2단계 RS ${RS_LEADER}+ 종목이 1개 이상 있으면 주도 산업으로 들어갑니다. ${LEAD_OUT}위 밖으로 밀리거나 1·2단계 RS ${LEAD_KEEP_RS}+ 종목이 0개가 되면 빠집니다(경계 들락날락 방지와 꺾인 3·4단계 산업 퇴출). 종목 수와 관계없이 모든 산업이 대상입니다. 2종목 산업(반도체 설계 소프트웨어 · 에너지)은 둘이 실제로 함께 움직여 순위에 넣습니다. 짝이 없는 <b>단독</b> 종목은 순위에 넣지 않습니다. 추세 추종 홀드(12-06 파는 규칙, 실제 나스닥100 구성 2007-2026)에서 주도 산업 안 돌파 +11.3% 대 밖 +3.6%(차이 +7.7%p, 20년 중 19년 승, 자리 5개 연 +17.4%)로 가릅니다.</p>
 <p><b>지운 것</b>: 2층 맨 위 줄(주도 산업 · 주도주 무리 · 시장 상황)은 표(왼쪽 굵은 줄 · 며칠째)와 1층 신호등에 같은 정보가 있어 26-11-21에 지웠습니다. 주도주 무리(함께 움직이는 RS ${RS_LEADER}+ 종목 묶음)는 매수 규칙으로는 산업보다 약했습니다(무리 안 − 밖 +5.2%, 기준값마다 −2.9%에서 +7.3%, 산업 방식 +11.1%). 예전 "국면 한 줄"(4주 동안 2단계 종목이 늘고 준 산업)과 흐름 꼬리표("…에서 빠진 돈이 …로 옮겨 가는 중")는 시험에서 다음을 맞히지 못해 지웠습니다(시작일과 해마다 방향이 바뀜).</p>
 <p><b>근거</b>(2021-11부터 2026-11까지, 지금 나스닥100 종목, 날마다 그날까지 데이터로만 순위를 매김):</p>
 <table>
@@ -3622,9 +3629,9 @@ function buildHelp() {
 </table>
 
 <h3 id="h-rs">RS 계산법 <small>IBD RS 등급의 공개 근사식</small></h3>
-<p><b>1단계 · 점수</b>: 최근 3·6·9·12개월(63·126·189·252거래일) 수익을 가중 평균합니다.</p>
-<div class="q2">점수 = 0.4 × (오늘 ÷ 3개월 전) + 0.2 × (오늘 ÷ 6개월 전) + 0.2 × (오늘 ÷ 9개월 전) + 0.2 × (오늘 ÷ 12개월 전)</div>
-<p>최근 3개월은 네 구간 모두에 들어가므로 실제 비중이 가장 큽니다(대략 최근 분기 45% · 그 전 27% · 18% · 가장 오래된 분기 9%). 상장 1년(${RS_FULL}거래일)이 안 된 종목은 RS를 매기지 않고(<b>-</b>) 순위에서도 뺍니다. 12개월 수익이 생겨 다른 종목과 같은 기준이 될 때부터 표시합니다.</p>
+<p><b>1단계 · 점수</b>: 최근 3·6·9·12개월(63·126·189·252거래일) 로그 수익률을 가중 평균합니다.</p>
+<div class="q2">점수 = 0.4 × ln(오늘 ÷ 3개월 전) + 0.2 × ln(오늘 ÷ 6개월 전) + 0.2 × ln(오늘 ÷ 9개월 전) + 0.2 × ln(오늘 ÷ 12개월 전)</div>
+<p>단순 가격 비율을 더하면 1년 전 크게 오른 종목이 최근 3-6개월 동안 반토막이 나도 12개월 항이 점수를 지배해 높은 RS가 남습니다. 로그 수익률(기하평균)은 상승과 하락이 대칭이라 40·20·20·20 비중을 그대로 유지하고 폭락 잔상을 바로 걷어냅니다(26-12-19 변경). 상장 1년(${RS_FULL}거래일)이 안 된 종목은 RS를 매기지 않고(<b>-</b>) 순위에서도 뺍니다.</p>
 <p><b>2단계 · 순위</b>: 나스닥100 안에서 점수 순으로 줄 세워 1(맨 아래)-99(맨 위)로 고르게 매깁니다. <b>RS 4주 변화</b>는 20거래일 전 시점으로 같은 계산을 해서 뺀 값입니다.</p>
 <p><b>왜 이 방법인가</b>: IBD는 RS 등급을 "최근 12개월 주가 성과의 순위, 최근 3개월에 더 큰 비중"이라고만 밝히고 정확한 식은 공개하지 않습니다. 위 식은 그 정의를 옮긴 가장 널리 쓰이는 공개 근사식(트레이딩뷰·ThinkorSwim의 IBD식 RS 지표)입니다. 오닐·미너비니의 기준(RS ${RS_LEADER} 이상, 가급적 80-90대)을 그대로 쓸 수 있고, 최근 가속을 반영해 주도주 교체를 빨리 잡습니다. 단순 12개월 수익률은 오래전 급등이 남아 교체를 늦게 반영하고, 학술 모멘텀(최근 1개월 제외)은 돌파 매매에서 핵심인 최근 강세를 빼 버립니다.</p>
 <table>

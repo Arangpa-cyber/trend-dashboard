@@ -11,21 +11,33 @@ function state(W) {
     return A.ratings(sc);
   });
 
-  // 2층 주도 산업(앱 computeLead와 같은 규칙): 주도주(RS 80+) 비율 순위, 같으면 평균 RS · 10일 평균 · 5위 안 진입 · 7위 밖 이탈
-  const SC = RSd.map((now) => {
-    const row = GS.map(({ ts }) => { const a = ts.filter((t) => now[t] != null), n80 = a.filter((t) => now[t] >= 80).length;
-      return { r80: a.length ? n80 / a.length : null, avg: a.length ? a.reduce((s, t) => s + now[t], 0) / a.length : null }; });
+  // 종목별 일봉 단계(1-4) 미리 계산(2층 주도 산업 집계에서 3·4단계 제외용)
+  const ST = {};
+  for (const t of TK) { const rg = A.regimeOf(D[t]); ST[t] = rg ? rg.hist : null; }
+
+  // 2층 주도 산업(앱 computeLead와 같은 규칙): 1·2단계 RS 80+ 비율 순위, 같으면 평균 RS · 10일 평균 · 5위 안(1·2단계 RS 80+ 1개+) 진입 · 7위 밖 또는 1·2단계 RS 75+ 0개 이탈
+  const SC = [], META = [];
+  for (let qi = 0; qi < Q.length; qi++) {
+    const now = RSd[qi], day = Q[qi].t;
+    const row = GS.map(({ ts }) => {
+      const a = ts.filter((t) => now[t] != null && idx[t][day] != null);
+      if (!a.length) return { r80: null, avg: null, n80: 0, n75: 0 };
+      const okSt = (t) => { const st = ST[t] ? ST[t][idx[t][day]] : null; return st == null || st <= 2; };
+      const n80 = a.filter((t) => now[t] >= 80 && okSt(t)).length;
+      const n75 = a.filter((t) => now[t] >= 75 && okSt(t)).length;
+      return { r80: n80 / a.length, avg: a.reduce((s, t) => s + now[t], 0) / a.length, n80, n75 };
+    });
     const sc = new Array(GS.length).fill(null);
     row.map((r, j) => [r, j]).filter(([r]) => r.r80 != null).sort((x, y) => y[0].r80 - x[0].r80 || y[0].avg - x[0].avg).forEach(([, j], k) => (sc[j] = -k));
-    return sc;
-  });
+    SC.push(sc); META.push(row);
+  }
   const LEADd = []; let cur = new Set();
   for (let qi = 0; qi < Q.length; qi++) {
     const sm = GS.map((_, j) => { const v = []; for (let k = Math.max(0, qi - 9); k <= qi; k++) if (SC[k][j] != null) v.push(SC[k][j]); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; });
     const ord = sm.map((v, j) => [v, j]).filter(([v]) => v != null).sort((a, b) => b[0] - a[0]).map(([, j]) => j);
     const pos = new Map(ord.map((j, r) => [j, r])), next = new Set();
-    for (const j of cur) if (pos.has(j) && pos.get(j) < 7) next.add(j);
-    for (const j of ord.slice(0, 5)) next.add(j);
+    for (const j of cur) if (pos.has(j) && pos.get(j) < 7 && META[qi][j].n75 >= 1) next.add(j);
+    for (const j of ord.slice(0, 5)) if (META[qi][j].n80 >= 1) next.add(j);
     cur = next; LEADd.push(new Set([...cur].map((j) => GS[j].g)));
   }
 
