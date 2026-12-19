@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-12-18 12:20</title>
+<title>추세 대시보드 v26-12-19 21:55</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -241,7 +241,7 @@
   table.ntable col.c-my { width: 34px; } table.ntable col.c-t { width: 58px; } table.ntable col.c-grp { width: 136px; }
   table.ntable col.c-pos { width: 190px; } table.ntable col.c-rs { width: 72px; } table.ntable col.c-pc { width: 70px; } table.ntable col.c-qw { width: 52px; }
   table.ntable col.c-rev { width: 54px; } table.ntable col.c-psr { width: 50px; } table.ntable col.c-sp { width: 96px; } table.ntable col.c-todo { width: 220px; } table.ntable col.c-bd { width: auto; }
-  /* 산업 이름은 한 줄로 끝까지: 가장 긴 "전자상거래·소비자 서비스"(12px 약 121px) + 여백 = 136px */
+  /* 산업 이름은 한 줄로 끝까지: 가장 긴 "아날로그·전력 반도체" / "AI 네트워크·클라우드"(12px 약 115px) + 여백 = 136px */
   table.ntable td.grp { overflow: visible; text-overflow: clip; font-size: 12px; }
   table.ntable td.todo { font-size: 12px; }
   table.ntable td.fd { line-height: 1.2; } table.ntable td.fd .fsub { font-size: 11px; }
@@ -387,7 +387,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-18 12:20</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-19 21:55</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -464,30 +464,29 @@
 <script>
 // ═════════════ 1. 종목 목록: 나스닥100 (2026-10-30 기준), 산업별 ═════════════
 // GOOG·FOX 같은 중복 주식 종류는 하나만 넣음. 서버 스크립트(build_data.py)도 이 목록을 그대로 읽음
-const UNIVERSE = [   // 20개 산업 + 단독: 같은 원인(수요·구조 변화·테마)에 함께 반응하는 종목끼리. 근거는 도움말 "산업 분류"
+const UNIVERSE = [   // 20개 산업 + 단독(21종목): 같은 원인(수요·구조 변화·테마)에 함께 반응하는 종목끼리. 억지 묶기 해소(26-12-19), 근거는 도움말 "산업 분류"
   ["AI 반도체", [["NVDA","Nvidia"],["AMD","AMD"],["AVGO","Broadcom"],["MRVL","Marvell"],["ARM","Arm"],["ALAB","Astera Labs"]]],
-  ["아날로그·전력 반도체", [["TXN","Texas Instruments"],["ADI","Analog Devices"],["NXPI","NXP"],["MCHP","Microchip"],["QCOM","Qualcomm"],["MPWR","Monolithic Power"]]],
+  ["아날로그·전력 반도체", [["TXN","Texas Instruments"],["ADI","Analog Devices"],["NXPI","NXP"],["MCHP","Microchip"],["MPWR","Monolithic Power"]]],
   ["반도체 장비·제조", [["AMAT","Applied Materials"],["LRCX","Lam Research"],["KLAC","KLA"],["ASML","ASML"],["TER","Teradyne"],["INTC","Intel"]]],
   ["메모리·스토리지", [["MU","Micron"],["SNDK","Sandisk"],["STX","Seagate"],["WDC","Western Digital"]]],
   ["AI 네트워크·클라우드", [["LITE","Lumentum"],["CRWV","CoreWeave"],["NBIS","Nebius"]]],
-  ["하이퍼스케일러", [["MSFT","Microsoft"],["AMZN","Amazon"],["GOOGL","Alphabet"],["META","Meta"]]],
-  ["응용 소프트웨어", [["PLTR","Palantir"],["ADBE","Adobe"],["INTU","Intuit"],["ADSK","Autodesk"],["WDAY","Workday"],["AXON","Axon"],["APP","AppLovin"]]],
-  ["반도체 설계 소프트웨어", [["CDNS","Cadence"],["SNPS","Synopsys"]]],
-  ["보안·관측", [["PANW","Palo Alto"],["CRWD","CrowdStrike"],["FTNT","Fortinet"],["CSCO","Cisco"],["DDOG","Datadog"]]],
-  ["미디어·통신", [["NFLX","Netflix"],["TTWO","Take-Two"],["CMCSA","Comcast"]]],
-  ["전자상거래·소비자 서비스", [["SHOP","Shopify"],["MELI","MercadoLibre"],["PDD","PDD"],["BKNG","Booking"],["ABNB","Airbnb"],["DASH","DoorDash"]]],
-  ["경기소비재", [["SBUX","Starbucks"],["MAR","Marriott"],["ORLY","O'Reilly"],["ROST","Ross Stores"]]],
-  ["필수소비재", [["WMT","Walmart"],["COST","Costco"],["PEP","PepsiCo"],["MNST","Monster"],["MDLZ","Mondelez"],["KDP","Keurig Dr Pepper"],["CCEP","Coca-Cola EP"],["TMUS","T-Mobile"]]],
-  ["바이오", [["AMGN","Amgen"],["GILD","Gilead"],["VRTX","Vertex"],["REGN","Regeneron"],["MRNA","Moderna"],["ALNY","Alnylam"]]],
+  ["클라우드 빅테크", [["MSFT","Microsoft"],["AMZN","Amazon"],["GOOGL","Alphabet"]]],
+  ["기업용 SaaS", [["ADBE","Adobe"],["INTU","Intuit"],["ADSK","Autodesk"],["WDAY","Workday"]]],
+  ["반도체 설계 SW", [["CDNS","Cadence"],["SNPS","Synopsys"]]],
+  ["보안·관측", [["PANW","Palo Alto"],["CRWD","CrowdStrike"],["FTNT","Fortinet"],["DDOG","Datadog"]]],
+  ["미디어·게임", [["NFLX","Netflix"],["TTWO","Take-Two"]]],
+  ["통신", [["TMUS","T-Mobile"],["CMCSA","Comcast"]]],
+  ["소비자 플랫폼", [["SHOP","Shopify"],["MELI","MercadoLibre"],["BKNG","Booking"],["ABNB","Airbnb"],["DASH","DoorDash"]]],
+  ["필수소비재", [["WMT","Walmart"],["COST","Costco"],["PEP","PepsiCo"],["MNST","Monster"],["MDLZ","Mondelez"],["KDP","Keurig Dr Pepper"],["CCEP","Coca-Cola EP"]]],
+  ["대형 바이오", [["AMGN","Amgen"],["GILD","Gilead"],["VRTX","Vertex"],["REGN","Regeneron"]]],
   ["의료기기", [["ISRG","Intuitive Surgical"],["IDXX","IDEXX"],["GEHC","GE HealthCare"],["DXCM","Dexcom"]]],
-  ["산업재·운송", [["HON","Honeywell"],["PCAR","Paccar"],["FAST","Fastenal"],["CSX","CSX"],["ODFL","Old Dominion"],["FER","Ferrovial"],["LIN","Linde"]]],
-  ["핀테크·비즈니스 서비스", [["ADP","ADP"],["PAYX","Paychex"],["CTAS","Cintas"],["CPRT","Copart"],["TRI","Thomson Reuters"],["ROP","Roper"],["PYPL","PayPal"]]],
-  ["우주·방산", [["SPCX","SpaceX"],["RKLB","Rocket Lab"],["HONA","Honeywell Aerospace"]]],
-  ["유틸리티", [["CEG","Constellation"],["AEP","AEP"],["XEL","Xcel"],["EXC","Exelon"]]],
+  ["미국 물류·운송", [["PCAR","Paccar"],["FAST","Fastenal"],["CSX","CSX"],["ODFL","Old Dominion"]]],
+  ["비즈니스 서비스·결제", [["ADP","ADP"],["PAYX","Paychex"],["CTAS","Cintas"],["CPRT","Copart"],["TRI","Thomson Reuters"],["ROP","Roper"],["PYPL","PayPal"]]],
+  ["우주 발사체", [["SPCX","SpaceX"],["RKLB","Rocket Lab"]]],
+  ["규제 유틸리티", [["AEP","AEP"],["XEL","Xcel"],["EXC","Exelon"]]],
   ["에너지", [["FANG","Diamondback"],["BKR","Baker Hughes"]]],
-  // 단독: 함께 움직이는 짝이 데이터·사업 논리 모두에 없는 종목. 2층 순위 밖(1종목이면 주도주 비율이 0%·100%뿐이라 그 종목 RS가 곧 산업 순위가 되고,
-  // 22개 체제에서 AAPL·MSTR 1종목 산업이 5년 중 56%의 날 주도 산업 한 자리를 차지했음). 3층에서는 산업 조건을 면제하고 "단독"으로 표시(판단은 보는 사람이).
-  ["단독", [["AAPL","Apple"],["MSTR","Strategy"],["TSLA","Tesla"]]],
+  // 단독(21종목): 함께 움직이는 짝이 데이터·사업 논리에 없어 20개 제약 없이 따로 둔 독립 테마·종목. 2층 순위 밖, 3층에서는 산업 조건을 면제하고 "단독"으로 표시(판단은 보는 사람이).
+  ["단독", [["AAPL","Apple"],["MSTR","Strategy"],["TSLA","Tesla"],["META","Meta"],["QCOM","Qualcomm"],["CSCO","Cisco"],["PLTR","Palantir"],["AXON","Axon"],["APP","AppLovin"],["PDD","PDD"],["SBUX","Starbucks"],["MAR","Marriott"],["ORLY","O'Reilly"],["ROST","Ross Stores"],["MRNA","Moderna"],["ALNY","Alnylam"],["HON","Honeywell"],["FER","Ferrovial"],["LIN","Linde"],["HONA","Honeywell Aerospace"],["CEG","Constellation"]]],
 ];
 const MARKET = ["QQQ"];           // 1층 판정은 QQQ 하나로(2026-11-19: QQQE·XLY·XLP·섹터 ETF는 판정에 안 써서 뺌)
 
@@ -3439,29 +3438,30 @@ function buildHelp() {
 <tr><td>시장이 방어일 때<br>(예전 점수)</td><td>주도 산업의 다음 60일 시장 대비 +4.5%(공격일 때 +6.6%). 방어 때는 사지 않고, 시장이 좋아지면 먼저 볼 산업으로만 봅니다.</td></tr>
 </table>
 
-<h3 id="h-groups">산업 분류 <small>20개 + 단독 · 같은 원인에 함께 반응하는 종목끼리</small></h3>
+<h3 id="h-groups">산업 분류 <small>20개 산업 + 단독 21종목 · 같은 원인에 함께 반응하는 종목끼리</small></h3>
 <p><b>정의</b>(26-11-20): 이 대시보드가 산업을 묶는 이유는 <b>시장의 돈이 지금 어디로 몰리는가</b>를 보기 위해서입니다.</p>
 <table>
-<tr><td>산업</td><td>같은 원인(수요 · 구조 변화 · 테마)에 함께 반응하는 종목 묶음. 시장 움직임을 뺀 가격이 오를 때도 내릴 때도 함께 움직이고, 그 원인을 말로 설명할 수 있어야 합니다. 오른 종목을 모아 산업으로 정하면 결과를 보고 원인을 정하는 셈이라, 묶음은 지난 데이터로 미리 정하고 주도 여부는 그 뒤에 따로 판정합니다.</td></tr>
-<tr><td>주도 산업</td><td>그 묶음의 여러 종목에 동시에 돈이 들어오는 중인 산업(주도주 비율). 한 종목만 강하면 산업이 아니라 그 종목이 강한 것입니다.</td></tr>
+<tr><td>산업</td><td>같은 원인(수요 · 구조 변화 · 테마)에 함께 반응하는 종목 묶음. 시장 움직임을 뺀 가격이 오를 때도 내릴 때도 함께 움직이고, 원인을 말로 설명할 수 있어야 합니다. 오른 종목을 모아 산업으로 정하면 결과를 보고 원인을 정하는 셈이라, 묶음은 지난 데이터로 미리 정하고 주도 여부는 따로 판정합니다.</td></tr>
+<tr><td>주도 산업</td><td>묶음 안의 여러 종목에 동시에 돈이 들어오는 중인 산업(주도주 비율). 한 종목만 강하면 산업이 아니라 그 한 종목이 강한 것입니다.</td></tr>
 <tr><td>사는 이유</td><td>돈이 몰린 곳에는 한동안 더 몰릴 확률이 높기 때문(추세 지속). 필연이 아니므로 1층 판정 · 손절 · 정리 규칙과 함께 씁니다.</td></tr>
-<tr><td>단독</td><td>사업 논리로도 데이터로도(어느 산업과도 상관 0.2 미만) 짝이 없는 종목. 2층 순위에 넣지 않고, 3층 매수 조건에서는 산업 조건을 면제합니다(2단계 · RS ${RS_LEADER} 이상 · 살 자리면 매수 후보, 산업 칸에 "단독"). 지금 AAPL(어느 산업과도 0.23 이하) · MSTR(비트코인 가격을 따라감) · TSLA(26-12-18부터: 전기차 · 자율주행 · 로봇이라 짝이 될 회사가 없고, 옛 산업 경기소비재와 상관이 0 아래, 어느 산업과도 0.15 이하).</td></tr>
-<tr><td>여러 산업에 걸친 종목</td><td>데이터(함께 움직임)와 사업 논리가 <b>둘 다</b> 맞을 때만 두 산업까지 넣습니다(지금은 해당 종목 없음). 데이터로만 넣으면 반도체 5개 산업이 서로 뒤엉키고 ISRG가 하이퍼스케일러에 들어가는 식으로 산업이 아닌 함께 움직임(스타일 흐름)이 섞였고, 시험 결과도 나아지지 않았습니다.</td></tr>
-<tr><td>편입 · 점검 규칙</td><td>① 사업 논리로 후보 산업을 정함 ② 시장 움직임을 뺀 상관을 <b>최근에 무게를 두고</b> 잼(26-12-18 사용자 결정: 시장이 종목을 묶어 보는 방식은 언제든 바뀌므로 지금이 중요). 3년 일봉을 모두 넣되 반감기 63거래일(3개월 전 날은 오늘의 절반, 6개월 전은 4분의 1 무게), 시장은 QQQ와 100종목 동일 비중 두 가지로 빼서 같은 답일 때만 믿음. 새로 상장한 종목은 6개월 데이터가 쌓인 뒤 ③ 옮기기는 최근 가중 상관에서 다른 산업이 더 가깝고(반감기 42 · 126일로 바꿔도 같은 쪽) 사업 논리도 맞을 때만. 큰 날은 빼지 않음(돈이 함께 몰린 날이 바로 같은 원인의 신호). 우연인지는 그 산업이 크게 움직인 여러 날에 함께 움직였는지(반복)로 봄 ④ 단독은 둘 다 짝이 없을 때만. 분기마다(또는 나스닥100 정기 변경 때) 봅니다. "상관 0.35 이상일 때만 편입" 같은 절대 기준은 쓰지 않습니다(지금 100종목 중 32개가 어느 산업과도 0.35 미만, 산업 안 상관의 중앙이 0.42라 3분의 1이 단독이 됨).</td></tr>
+<tr><td>단독</td><td>사업 논리만 같거나 산업 개수 제약 때문에 억지로 묶지 않고, 상관이 낮아 따로 둔 독립 테마·종목(21종목)입니다. 2층 순위에 넣지 않고, 3층 매수 조건에서는 산업 조건을 면제합니다(2단계 · RS ${RS_LEADER} 이상 · 살 자리면 매수 후보, 산업 칸에 "단독"). 기존 AAPL · MSTR · TSLA에 더해 26-12-19부터 상관 0.25 미만 독립 종목(CEG · META · QCOM · CSCO · PLTR · AXON · APP · PDD · MRNA · ALNY · HON · FER · LIN · HONA)과 느슨한 경기소비재 4종목(SBUX · MAR · ORLY · ROST)을 함께 둡니다.</td></tr>
+<tr><td>여러 산업에 걸친 종목</td><td>데이터(함께 움직임)와 사업 논리가 <b>둘 다</b> 맞을 때만 두 산업까지 넣습니다(지금은 해당 종목 없음). 데이터로만 넣으면 반도체 5개 산업이 서로 뒤엉키고 ISRG가 빅테크에 들어가는 식으로 산업이 아닌 스타일 흐름이 섞였고, 시험 결과도 나아지지 않았습니다.</td></tr>
+<tr><td>편입 · 점검 규칙</td><td>① 사업 논리와 순자산이 큰 산업 ETF·신규 테마 ETF(후보 힌트로만 참고)로 후보 산업을 정함 ② 시장 움직임을 뺀 상관을 <b>최근에 무게를 두고</b> 잼(3년 일봉을 모두 넣되 반감기 63거래일, 시장은 QQQ와 100종목 동일 비중 두 가지로 빼서 같은 답일 때만 믿음. 새로 상장한 종목은 6개월 데이터가 쌓인 뒤) ③ 옮기기는 최근 가중 상관에서 다른 산업이 더 가깝고(반감기 42 · 126일로 바꿔도 같은 쪽) 사업 논리도 맞을 때만. 큰 날은 빼지 않음(돈이 함께 몰린 날이 바로 같은 원인의 신호). 우연인지는 산업이 크게 움직인 여러 날에 함께 움직였는지(반복)로 봄 ④ 상관이 0.25 아래로 겉도는 종목은 억지로 묶지 않고 단독으로 둠. 분기마다(또는 나스닥100 정기 변경 때) 봅니다.</td></tr>
 </table>
-<p>표준 분류(GICS)는 나스닥100에 맞지 않아 직접 나눴습니다. 섹터 단위는 정보기술 한 섹터에 43종목이 몰려 반도체·소프트웨어·보안의 엇갈린 흐름이 묻히고, 산업 단위는 31개 중 절반이 1-2종목이라 평균이 한 종목에 좌우됩니다. 묶음 크기를 4-7종목으로 맞추려고 따로 움직이는 종목을 합치면(26-11-21 시험한 18개 안) 산업 안 상관이 0.384에서 0.332로, 주도 산업 종목의 다음 60일 시장 대비가 +6.1%에서 +3.3%로 떨어졌습니다.</p>
+<p>표준 분류(GICS)와 ETF 보유 종목 묶기는 나스닥100에 맞지 않아 직접 나눴습니다. 섹터 단위는 정보기술(XLK) 한 섹터에 35종목이 몰려 산업 안 상관이 0.09-0.10으로 무너지고, 산업 ETF(63개, 순자산 10억 달러 이상)로 자동 군집화를 해도 반도체 5개 산업이 한 통에 뭉치고 빅테크가 세 묶음으로 찢어져 산업 안 상관이 0.26-0.28에 머물며 2층 최근 5년 실제 구성 성과(+0.07% 이하)도 약해집니다. 그래서 ETF는 후보를 찾는 힌트로만 씁니다.</p>
 <p>아래는 돈이 흐르는 순서(밸류체인 상류 → 하류)로 정리한 것입니다. 2층 표는 순위순입니다.</p>
 <table>
-<tr><td>AI 공급망</td><td>반도체 장비·제조(AMAT, LRCX, KLAC, ASML, TER, INTC) → 반도체 설계 소프트웨어(CDNS, SNPS: 둘끼리 강하게 함께 움직이고 다른 산업과는 따로) → 메모리·스토리지(MU, SNDK, STX, WDC) → AI 반도체(NVDA, AMD, AVGO, MRVL, ARM, ALAB) → 아날로그·전력 반도체(TXN, ADI, NXPI, MCHP, QCOM, MPWR) → AI 네트워크·클라우드(LITE, CRWV, NBIS)</td></tr>
-<tr><td>AI 구매자 · 소프트웨어</td><td>하이퍼스케일러(MSFT, AMZN, GOOGL, META: AI 데이터센터에 가장 많은 돈을 쓰는 빅테크, 공급망과 나눠 봐야 "공급자에서 빠지고 구매자는 버티는지"가 보임) → 보안·관측(PANW, CRWD, FTNT, CSCO, DDOG) → 응용 소프트웨어(PLTR, ADBE, INTU, ADSK, WDAY, AXON, APP) → 핀테크·비즈니스 서비스(ADP, PAYX, CTAS, CPRT, TRI, ROP, PYPL: 기업 고객의 반복 매출 · 결제라 경기에 덜 민감)</td></tr>
-<tr><td>소비자</td><td>전자상거래·소비자 서비스(SHOP, MELI, PDD, BKNG, ABNB, DASH) → 필수소비재(WMT, COST, PEP, MNST, MDLZ, KDP, CCEP, TMUS) → 경기소비재(SBUX, MAR, ORLY, ROST) → 미디어·통신(NFLX, TTWO, CMCSA)</td></tr>
-<tr><td>헬스케어</td><td>바이오(AMGN, GILD, VRTX, REGN, MRNA, ALNY) → 의료기기(ISRG, IDXX, GEHC, DXCM)</td></tr>
-<tr><td>실물 경제</td><td>산업재·운송(HON, PCAR, FAST, CSX, ODFL, FER, LIN) → 우주·방산(SPCX, RKLB, HONA) → 유틸리티(CEG, AEP, XEL, EXC) → 에너지(FANG, BKR)</td></tr>
-<tr><td>단독</td><td>AAPL · MSTR · TSLA</td></tr>
-<tr><td>옮긴 것<br>(26-11-21)</td><td>MPWR: AI 반도체 → 아날로그·전력 반도체(전력 반도체, 네 기간 모두 아날로그·전력 쪽이 가까움: 0.18 → 0.39) · TRI: 응용 소프트웨어 → 핀테크·비즈니스 서비스(법률·세무 정보 구독) · PYPL: 전자상거래 → 핀테크·비즈니스 서비스(결제). 이름: 범용 반도체 → 아날로그·전력 반도체, 비즈니스 서비스 → 핀테크·비즈니스 서비스. 결과: 다른 산업이 더 가까운 종목 28 → 24, 2층 결과는 같음(시장 대비 +6.1%)</td></tr>
-<tr><td>옮긴 것<br>(26-12-18)</td><td>최근 가중 상관(반감기 63거래일, 동일 비중 시장을 뺌, 자기 산업 → 옮긴 산업)으로 다시 봄. CSCO: AI 네트워크·클라우드 → 보안·관측(0.14 → 0.19, 2024년 Splunk 인수로 보안 · 관측 사업. 보안이 크게 오른 26-10-23 · 11-18 · 12-03 · 12-08에 모두 함께 오름) · ROP: 응용 소프트웨어 → 핀테크·비즈니스 서비스(0.41 → 0.57, 정부 · 의료 · 법률 업무용 구독 소프트웨어라 TRI · ADP와 같은 성격) · TMUS: 미디어·통신 → 필수소비재(0.22 → 0.34, 통신 요금은 매달 내는 필수 지출이라 경기를 덜 탐) · TSLA: 경기소비재 → 단독(−0.09, 어느 산업과도 0.15 이하). 결과: AI 네트워크·클라우드 · 미디어·통신 3종목, 경기소비재 4종목, 보안·관측 5종목, 필수소비재 · 핀테크·비즈니스 서비스 8 · 7종목</td></tr>
-<tr><td>판단이 갈린 곳</td><td>APP → 응용 소프트웨어(IGV 편입, 상관은 약함) · NFLX·TTWO·CMCSA → 미디어·통신(묶음 안 상관이 느슨하지만 나눠도 나아지지 않음) · 경기소비재(묶음 안 0.08-0.16로 가장 느슨, SBUX·ORLY·ROST를 필수소비재로 옮기면 필수소비재 응집력이 0.46에서 0.39로 떨어져 유지) · INTC → 반도체 장비·제조(칩 설계보다 공장 투자로 움직임) · AMD → 사업 기준으로 AI 반도체(데이터상으로는 반도체 장비와 더 가까움, 26-12-18 최근 가중 0.34 대 0.47이지만 AMD는 장비 회사가 아님) · CEG → 유틸리티 · SPCX → 우주·방산</td></tr>
-<tr><td>한계</td><td>초대형주(NVDA, AVGO, MSFT, GOOGL, META, AAPL)는 QQQ 비중이 커서 시장 움직임을 빼면 묶음과의 상관이 낮게 나옵니다(100종목 단순 평균으로 빼면 하이퍼스케일러 0.24-0.32, AI 반도체 0.23-0.37). SPCX·HONA는 상장 1년이 안 돼 RS와 데이터가 짧습니다.</td></tr>
+<tr><td>AI 공급망</td><td>반도체 장비·제조(AMAT, LRCX, KLAC, ASML, TER, INTC) → 반도체 설계 SW(CDNS, SNPS: 둘끼리 0.69로 강하게 함께 움직이고 다른 산업과는 따로) → 메모리·스토리지(MU, SNDK, STX, WDC) → AI 반도체(NVDA, AMD, AVGO, MRVL, ARM, ALAB) → 아날로그·전력 반도체(TXN, ADI, NXPI, MCHP, MPWR) → AI 네트워크·클라우드(LITE, CRWV, NBIS)</td></tr>
+<tr><td>AI 구매자 · 소프트웨어</td><td>클라우드 빅테크(MSFT, AMZN, GOOGL: AI 데이터센터 투자 주체) → 보안·관측(PANW, CRWD, FTNT, DDOG) → 기업용 SaaS(ADBE, INTU, ADSK, WDAY) → 비즈니스 서비스·결제(ADP, PAYX, CTAS, CPRT, TRI, ROP, PYPL: 기업 고객의 반복 매출 · 결제라 경기에 덜 민감)</td></tr>
+<tr><td>소비 · 통신</td><td>소비자 플랫폼(SHOP, MELI, BKNG, ABNB, DASH) → 필수소비재(WMT, COST, PEP, MNST, MDLZ, KDP, CCEP) → 미디어·게임(NFLX, TTWO) → 통신(TMUS, CMCSA)</td></tr>
+<tr><td>헬스케어</td><td>대형 바이오(AMGN, GILD, VRTX, REGN) → 의료기기(ISRG, IDXX, GEHC, DXCM)</td></tr>
+<tr><td>실물 · 우주</td><td>미국 물류·운송(PCAR, FAST, CSX, ODFL) → 우주 발사체(SPCX, RKLB) → 규제 유틸리티(AEP, XEL, EXC) → 에너지(FANG, BKR)</td></tr>
+<tr><td>단독</td><td>AAPL · MSTR · TSLA · META · QCOM · CSCO · PLTR · AXON · APP · PDD · SBUX · MAR · ORLY · ROST · MRNA · ALNY · HON · FER · LIN · HONA · CEG</td></tr>
+<tr><td>옮긴 것<br>(26-11-21)</td><td>MPWR: AI 반도체 → 아날로그·전력 반도체(전력 반도체, 네 기간 모두 아날로그·전력 쪽이 가까움: 0.18 → 0.39) · TRI: 응용 소프트웨어 → 비즈니스 서비스·결제(법률·세무 정보 구독) · PYPL: 전자상거래 → 비즈니스 서비스·결제(결제). 이름: 범용 반도체 → 아날로그·전력 반도체. 결과: 다른 산업이 더 가까운 종목 28 → 24, 2층 결과는 같음(시장 대비 +6.1%)</td></tr>
+<tr><td>옮긴 것<br>(26-12-18)</td><td>최근 가중 상관(반감기 63거래일, 동일 비중 시장을 뺌, 자기 산업 → 옮긴 산업)으로 다시 봄. CSCO: AI 네트워크·클라우드 → 보안·관측(0.14 → 0.19) · ROP: 응용 소프트웨어 → 비즈니스 서비스·결제(0.41 → 0.57) · TMUS: 미디어·통신 → 필수소비재(0.22 → 0.34) · TSLA: 경기소비재 → 단독(−0.09, 어느 산업과도 0.15 이하).</td></tr>
+<tr><td>개편<br>(26-12-19)</td><td>섹터·테마 ETF 참조 방식을 시험(81개 ETF 자동 묶기는 상관 0.26-0.30, 2층 최근 5년 +0.07% 이하로 부진해 후보 힌트로만 활용 결정)한 뒤, 20개 제약을 풀고 상관 0.25 미만 억지 묶기를 해소(절제 분리안: 20개 산업 + 단독 21종목). 통신(TMUS·CMCSA, 0.42) 신설, 경기소비재(SBUX·MAR·ORLY·ROST) 해체, CSCO(0.20) · PLTR(0.23) · AXON(0.25) · APP(0.12) · META(0.15) · QCOM(0.19) · PDD(0.15) · MRNA(0.19) · ALNY(0.13) · HON(0.22) · FER(0.14) · LIN(0.23) · HONA(0.04) · CEG(0.21)를 단독으로 분리. 결과: 산업 안 최근 가중 상관(100종목 동일 비중 제거) 0.395 → 0.493, 2층 주도 산업 − 나머지 다음 60일(실제 구성 2007-2026) +1.30% → +1.71%(15/20년, 위 1/3 − 아래 1/3 +1.17% → +1.42%, 지금 종목 5년 +7.62%).</td></tr>
+<tr><td>판단이 갈린 곳</td><td>INTC → 반도체 장비·제조(칩 설계보다 공장 투자로 움직임, 장비와 0.43) · AMD → 사업 기준으로 AI 반도체(데이터상으로는 반도체 장비와 더 가까움, 0.36 대 0.47이지만 AMD는 장비 회사가 아님) · PYPL → 비즈니스 서비스·결제(평균 0.33, 유지) · LITE → AI 네트워크·클라우드(CRWV·NBIS와 0.42).</td></tr>
+<tr><td>한계</td><td>초대형주(NVDA, AVGO, MSFT, GOOGL, AAPL)는 QQQ·동일 비중 지수 영향이 커서 지수를 빼면 상관이 낮게 나옵니다. NVDA는 동일 비중 제거 시 AI 반도체와 +0.08이지만 반도체 종목을 뺀 시장으로 제거하면 +0.43에서 +0.60(원상관 +0.49에서 +0.64)이라 AI 반도체에 유지합니다. SPCX(132일)·HONA(130일)는 상장 기간이 짧습니다. 단독이 21종목으로 늘어 3층 산업 필터 면제 종목이 많아진 점은 보는 사람이 직접 거르는 몫입니다.</td></tr>
 </table>
 
 <h3 id="h-prof">기업 프로필 <small>확대 차트 위 설명 패널</small></h3>
