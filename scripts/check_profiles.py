@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""profiles.json 이 index.html 의 UNIVERSE 와 5층 큰손(whales) 종목을 모두 담고 있는지 확인한다."""
+"""profiles.json 이 index.html 의 UNIVERSE 와 5층 새로 떠오르는 유망주(themes.json) · 6층 큰손(whales) 종목을 모두 담고 있는지 확인한다."""
 import json, re, sys, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 html = (root / "index.html").read_text(encoding="utf8")
@@ -8,11 +8,15 @@ uni = set(re.findall(r'\["([A-Z.]+)","[^"]+"\]', blk))
 for inv in json.loads((root / "whales" / "index.json").read_text(encoding="utf8"))["investors"]:
     if inv.get("latest"):
         uni |= {x["t"] for x in json.loads((root / "whales" / inv["latest"]).read_text(encoding="utf8"))["top"]}
+themes_path = root / "themes.json"
+if themes_path.exists():
+    for tab in json.loads(themes_path.read_text(encoding="utf8")).get("tabs", []):
+        uni |= {x["t"] for x in tab.get("items", []) if x.get("t")}
 prof = json.loads((root / "profiles.json").read_text(encoding="utf8"))["items"]
 missing, extra = sorted(uni - set(prof)), sorted(set(prof) - uni)
 need = ("g", "theme", "sub", "do", "why", "types", "edge", "moat")
 bad = [t for t, v in prof.items() if any(not v.get(k) for k in need)]
-print(f"UNIVERSE+큰손 {len(uni)}종목, profiles {len(prof)}종목")
+print(f"UNIVERSE+큰손+유망주 {len(uni)}종목, profiles {len(prof)}종목")
 # tickers.json: 무살(매매 일지 웹앱) 자산명 자동완성용 UNIVERSE(나스닥100) 티커·이름. UNIVERSE를 고치면 여기서 다시 씀
 names = re.findall(r'\["([A-Z.]+)","([^"]+)"\]', blk)
 txt = '{"items": [\n' + ",\n".join(json.dumps([t, n], ensure_ascii=False) for t, n in names) + "\n]}\n"

@@ -1,0 +1,46 @@
+{
+ "tabs": [
+  {
+   "id": "ai-bio",
+   "name": "AI-바이오",
+   "note": "생명과학 장비 · 유전체 데이터 · 합성 · 비임상 CRO 곡괭이",
+   "asOf": "2026-12-20",
+   "items": [
+    {"t": "TXG", "ko": "텐엑스지노믹스", "name": "10x Genomics", "sub": "단일세포 유전체"},
+    {"t": "TWST", "ko": "트위스트", "name": "Twist Bioscience", "sub": "DNA 합성"},
+    {"t": "AZTA", "ko": "아젠타", "name": "Azenta", "sub": "샘플 보관·유전체"},
+    {"t": "MRVI", "ko": "마라바이", "name": "Maravai LifeSciences", "sub": "핵산 합성 시약"},
+    {"t": "CRL", "ko": "찰스리버", "name": "Charles River Labs", "sub": "비임상 실험 외주"},
+    {"t": "RVTY", "ko": "레비티", "name": "Revvity", "sub": "장비·연구 SW"},
+    {"t": "GH", "ko": "가던트헬스", "name": "Guardant Health", "sub": "암 유전체·진단"},
+    {"t": "ILMN", "ko": "일루미나", "name": "Illumina", "sub": "유전체 분석 장비"},
+    {"t": "A", "ko": "애질런트", "name": "Agilent Technologies", "sub": "정밀 분석 장비"},
+    {"t": "TMO", "ko": "써모피셔", "name": "Thermo Fisher", "sub": "생명과학 장비·시약"},
+    {"t": "WAT", "ko": "워터스", "name": "Waters", "sub": "정밀 분석·진단"},
+    {"t": "DHR", "ko": "다나허", "name": "Danaher", "sub": "바이오공정·진단"}
+   ]
+  },
+  {
+   "id": "ai-sec",
+   "name": "AI-안보",
+   "note": "클라우드 · 엔드포인트 · 신원 · 노출 관리 · 사이버 복원 AI 보안",
+   "asOf": "2026-12-20",
+   "items": [
+    {"t": "NTSK", "ko": "넷스코프", "name": "Netskope", "sub": "SASE·클라우드 보안"},
+    {"t": "TENB", "ko": "테너블", "name": "Tenable", "sub": "노출·취약점 관리"},
+    {"t": "S", "ko": "센티넬원", "name": "SentinelOne", "sub": "엔드포인트·AI 보안"},
+    {"t": "ATEN", "ko": "에이텐네트웍스", "name": "A10 Networks", "sub": "AI 인프라·DDoS"},
+    {"t": "PANW", "ko": "팔로알토", "name": "Palo Alto", "sub": "통합 보안 플랫폼"},
+    {"t": "RDWR", "ko": "라드웨어", "name": "Radware", "sub": "앱·클라우드 방어"},
+    {"t": "OKTA", "ko": "옥타", "name": "Okta", "sub": "로그인·신원 인증"},
+    {"t": "QLYS", "ko": "퀄리스", "name": "Qualys", "sub": "클라우드 취약점"},
+    {"t": "SAIL", "ko": "세일포인트", "name": "SailPoint", "sub": "신원 거버넌스"},
+    {"t": "RBRK", "ko": "루브릭", "name": "Rubrik", "sub": "백업·랜섬웨어 복구"},
+    {"t": "FTNT", "ko": "포티넷", "name": "Fortinet", "sub": "방화벽·데이터센터"},
+    {"t": "NET", "ko": "클라우드플레어", "name": "Cloudflare", "sub": "엣지망·AI 보안"},
+    {"t": "CRWD", "ko": "크라우드스트라이크", "name": "CrowdStrike", "sub": "엔드포인트·클라우드"},
+    {"t": "CVLT", "ko": "컴볼트", "name": "Commvault", "sub": "데이터 백업·복원"}
+   ]
+  }
+ ]
+}

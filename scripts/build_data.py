@@ -26,8 +26,9 @@
   지난 400일 발표일은 처음 한 번만 다 받고(약 4분), 그 뒤로는 새 날짜만 이어 받습니다.
 - 매출 성장·PSR: Alpha Vantage 분기 매출(INCOME_STATEMENT)과 발행주식 수(BALANCE_SHEET)를 종목당 2회로 받아 fund에 쌓음.
   하루 11종목까지(처음 100종목 채우기 약 9일), 그 뒤로는 새 실적이 발표된 종목만. 달러가 아닌 매출은 Twelve Data 환율(fx).
-- 큰손(5층): whales/index.json 각 큰손 최신 13F 상위 종목 중 나스닥100 밖 종목도 시세·실적·재무를 함께 받음(EXTRA)
-- 다른 투자자(5층 김진 탭, 2026-12-09): follow/*.json 목록 중 위에서 안 받는 것만 키 없이 받아 data.json의 follow에 둠(시세만, 실적·재무 없음).
+- 큰손(6층): whales/index.json 각 큰손 최신 13F 상위 종목 중 나스닥100 밖 종목도 시세·실적·재무를 함께 받음(EXTRA)
+- 새로 떠오르는 유망주(5층, 2026-12-20): themes.json 탭별 종목 중 나스닥100 밖 종목도 시세·실적·재무를 함께 받음(EXTRA)
+- 다른 투자자(6층 김진 탭, 2026-12-09): follow/*.json 목록 중 위에서 안 받는 것만 키 없이 받아 data.json의 follow에 둠(시세만, 실적·재무 없음).
   한국 6자리 종목·ETF는 Naver 일봉(Yahoo 한국 종가가 날마다 어긋난 일 있음, 막히면 Yahoo) · 지수·선물·환율·코인·미국 종목은 Yahoo
   (미국 종목은 막히거나 QQQ 기준일보다 뒤처지면 Twelve Data) · 10년 − 2년 금리차는 미 재무부. 실패하면 전날 값 유지.
   끝나지 않은 봉: 아시아 시장은 그 시장 오늘 봉이 마감 30분 뒤 전이면 버림(한국은 NXT 20:00 마감 뒤 20:20), 그 밖(선물·환율·코인 포함)은 QQQ 기준일까지만.
@@ -75,7 +76,26 @@ def whale_tickers():
         return []
 
 
+def theme_tickers():
+    """5층 새로 떠오르는 유망주: themes.json 의 탭별 종목 중 UNIVERSE 밖 종목(시세·실적·재무를 함께 받음)"""
+    try:
+        j = json.load(open(os.path.join(ROOT, "themes.json"), encoding="utf-8"))
+        out = []
+        for tab in j.get("tabs", []):
+            for it in tab.get("items", []):
+                t = str(it.get("t") or "").strip()
+                if t and t not in STOCKS and t not in out:
+                    out.append(t)
+        return out
+    except Exception as e:
+        print(f"유망주 종목 읽기 실패 - {e}", flush=True)
+        return []
+
+
 EXTRA = whale_tickers()
+for _t in theme_tickers():
+    if _t not in EXTRA:
+        EXTRA.append(_t)
 ALL = STOCKS + EXTRA          # 시세·실적·재무를 받을 개별 종목(QQQ 비중·구성 비교는 STOCKS만)
 
 KEY = os.environ.get("TWELVE_DATA_KEY", "").strip()
@@ -787,8 +807,9 @@ ASIA_SETTLE = {"Asia/Seoul": dt.time(20, 20), "Asia/Tokyo": dt.time(16, 0), "Asi
                "Asia/Hong_Kong": dt.time(16, 40), "Asia/Shanghai": dt.time(15, 30)}
 
 
-def follow_tickers():
-    """follow/*.json 의 items[].t 중 위(Twelve Data)에서 안 받는 것"""
+def follow_tickers(have_series=None):
+    """follow/*.json 의 items[].t 중 위(Twelve Data)에서 안 받는 것.
+    have_series가 있으면(저녁 실행 · 아침 실행 중) 그 안에 아직 없는 EXTRA 종목도 Yahoo로 임시 시세를 받음(새 종목이 아침 실행 전에 비지 않게)"""
     out = []
     if os.path.isdir(FOLLOW_DIR):
         for fn in sorted(os.listdir(FOLLOW_DIR)):
@@ -801,7 +822,14 @@ def follow_tickers():
                         out.append(t)
             except Exception as e:
                 print(f"  follow/{fn}: 읽기 실패 - {e}", flush=True)
-    return [t for t in out if t not in ALL and t not in MARKET]
+    if have_series is None:
+        skip = set(ALL) | set(MARKET)
+    else:
+        skip = set(have_series) | set(MARKET)
+        for t in EXTRA:                  # 이미 받은 follow 기호(예: 유망주로 옮겨 온 종목)가 빠지지 않게 함께 둠
+            if t not in out and t not in have_series:
+                out.append(t)
+    return [t for t in out if t not in skip]
 
 
 def _num(v):
@@ -925,9 +953,9 @@ def follow_merge(new, old):
     return new + later, len(later)
 
 
-def fetch_follow(prev_follow, us_asof, only=None):
+def fetch_follow(prev_follow, us_asof, only=None, have_series=None):
     """only가 있으면 그 기호만 받고 나머지는 저장된 그대로(한국·아시아 실행)"""
-    syms = follow_tickers()
+    syms = follow_tickers(have_series)
     if not syms:
         return {}
     old, old_meta = (prev_follow or {}).get("series", {}), (prev_follow or {}).get("meta", {})
@@ -985,10 +1013,10 @@ def fetch_follow(prev_follow, us_asof, only=None):
     return {"series": out, "meta": meta, "failed": failed}
 
 
-def asia_todo(fol, us_asof):
+def asia_todo(fol, us_asof, have_series=None):
     """한국·아시아 실행에서 받을 기호: 한국 6자리 · 아시아 시간대 기호 + 아침에 QQQ 기준일까지 못 받은 기호(새 기호 포함)"""
     ser, meta = fol.get("series", {}), fol.get("meta", {})
-    return [t for t in follow_tickers()
+    return [t for t in follow_tickers(have_series)
             if KR_CODE.fullmatch(t) or meta.get(t, {}).get("tz") in ASIA_SETTLE or not ser.get(t) or ser[t][-1][0] < us_asof]
 
 
@@ -999,10 +1027,11 @@ def main_asia():
     cur = json.load(open(OUT, encoding="utf-8"))
     fol = cur.get("follow") or {}
     us_asof = cur.get("asOf") or cur["series"]["QQQ"][-1][0]
-    todo = asia_todo(fol, us_asof)
+    have_s = cur.get("series") or {}
+    todo = asia_todo(fol, us_asof, have_series=have_s)
     print(f"한국·아시아 실행: {len(todo)}개 (QQQ 기준일 {us_asof})", flush=True)
     try:
-        new = fetch_follow(fol, us_asof, only=todo)
+        new = fetch_follow(fol, us_asof, only=todo, have_series=have_s)
     except Exception as e:
         sys.exit(f"한국·아시아 목록 받기 실패 - {e} (data.json 그대로)")
     data = {}
@@ -1031,7 +1060,8 @@ def main():
             prev = json.load(open(OUT, encoding="utf-8"))
         except Exception:
             prev = {}
-    old = prev.get("series", {})
+    old = dict((prev.get("follow") or {}).get("series") or {})   # 유망주로 옮겨 온 종목은 이전 follow 일봉도 실패 대비로
+    old.update(prev.get("series", {}))
     wait_for_settle()
 
     series, failed = {}, []
@@ -1052,7 +1082,7 @@ def main():
     if "QQQ" not in series:
         sys.exit("QQQ를 받지 못해 data.json을 갱신하지 않습니다.")
     try:
-        follow = fetch_follow(prev.get("follow"), series["QQQ"][-1][0])
+        follow = fetch_follow(prev.get("follow"), series["QQQ"][-1][0], have_series=series)
     except Exception as e:      # 다른 투자자 목록은 덤: 무슨 일이 있어도 본 데이터 저장을 막지 않음
         print(f"다른 투자자 목록: 실패 - {e} (어제 값 유지)", flush=True)
         follow = prev.get("follow") or {}
