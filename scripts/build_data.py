@@ -343,6 +343,10 @@ def av_get(params, as_text=False):
     return text if as_text else json.loads(text)
 
 
+# UNIVERSE에 마지막으로 반영한 나스닥100 변경. UNIVERSE를 고칠 때 함께 바꿈(보유 종목 비교에서 늦은 목록 가리기)
+NDX_CHANGE = {"date": "2026-12-21", "in": {"ANT", "GM", "HLT", "KMB", "MDLN"}, "out": {"ALNY", "CRWV", "DXCM", "MCHP", "ODFL"}}
+
+
 def fetch_qqq_holdings_av():
     """Alpha Vantage ETF_PROFILE: QQQ 보유 종목 비중(%) {symbol: 비중}. 실패하면 None"""
     if not AV_KEY:
@@ -1111,7 +1115,10 @@ def main():
         mine = set(STOCKS)
         held = {s for s in hold if not (s == "GOOG" and "GOOGL" in mine)}
         added, removed = sorted(held - mine), sorted(mine - held)
-        if added or removed:
+        # Alpha Vantage 목록은 한 주에 한 번쯤만 바뀜 → 정기 변경 직후 받은 것이 정확히 변경 전 구성이면 거꾸로 된 알림이라 내지 않음(30일까지)
+        if (set(added), set(removed)) == (NDX_CHANGE["out"], NDX_CHANGE["in"]) and (dt.date.today() - dt.date.fromisoformat(NDX_CHANGE["date"])).days <= 30:
+            print(f"  QQQ 보유 종목: 아직 {NDX_CHANGE['date']} 변경 전 목록 - 구성 차이 알림 안 함", flush=True)
+        elif added or removed:
             add_notice({"id": "hold-" + ",".join(added) + "|" + ",".join(removed), "date": today_s, "kind": "holdings",
                         "title": "QQQ 보유 종목이 대시보드 목록과 다름",
                         "detail": ("새로 들어옴: " + ", ".join(added) if added else "") + (" · " if added and removed else "") + ("빠짐: " + ", ".join(removed) if removed else ""),

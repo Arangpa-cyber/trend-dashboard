@@ -21,6 +21,7 @@ function world(name = 'old', opt = {}) {
     for (const t of Object.keys(J.series)) D[t] = B.toD(J.series[t]);
     Q = D.QQQ;
     A.UNIVERSE.forEach(([g, it]) => it.forEach(([t]) => { if (D[t]) grpOf[t] = g; }));
+    for (const [t, o] of Object.entries(groupsOld().groups)) if (D[t] && grpOf[t] == null) grpOf[t] = o.g;   // 나중에 나스닥100에서 빠진 종목도 이 파일에는 있음(26-12-21 정기 변경 5종목)
     TK = Object.keys(grpOf);
     isMem = () => true;
     src = 'backtest/prices.json.gz';

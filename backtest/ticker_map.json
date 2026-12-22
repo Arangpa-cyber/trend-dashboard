@@ -14,7 +14,7 @@
   "FI": "FISV",
   "VIP": "VEON"
  },
- "none": ["BBBY", "DELL", "GENZ", "GOLD", "JAVA", "LIFE", "MEDI", "MICC", "SHLD", "SPLS"],
+ "none": ["ANSS", "BBBY", "DELL", "GENZ", "GOLD", "JAVA", "LIFE", "MEDI", "MICC", "SHLD", "SPLS"],
  "dual": {
   "GOOG": "GOOGL",
   "FOX": "FOXA",
