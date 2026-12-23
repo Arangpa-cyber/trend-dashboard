@@ -41,6 +41,20 @@
     {"t": "CRWD", "ko": "크라우드스트라이크", "name": "CrowdStrike", "sub": "엔드포인트·클라우드"},
     {"t": "CVLT", "ko": "컴볼트", "name": "Commvault", "sub": "데이터 백업·복원"}
    ]
+  },
+  {
+   "id": "ai-net",
+   "name": "AI-네트워크",
+   "note": "기업용 네트워크 장비 · 시스템 교체(AI 도입 · 교체 시기 · 양자내성암호)",
+   "asOf": "2026-12-23",
+   "items": [
+    {"t": "CSCO", "ko": "시스코", "name": "Cisco Systems", "sub": "종합 네트워크·보안"},
+    {"t": "ANET", "ko": "아리스타", "name": "Arista Networks", "sub": "데이터센터 스위치"},
+    {"t": "EXTR", "ko": "익스트림", "name": "Extreme Networks", "sub": "기업용 유무선망"},
+    {"t": "UI", "ko": "유비퀴티", "name": "Ubiquiti", "sub": "중소기업 Wi-Fi"},
+    {"t": "FFIV", "ko": "F5", "name": "F5", "sub": "앱 트래픽 제어"},
+    {"t": "ATEN", "ko": "에이텐네트웍스", "name": "A10 Networks", "sub": "트래픽 제어·DDoS"}
+   ]
   }
  ]
 }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-12-23 06:03</title>
+<title>추세 대시보드 v26-12-23 20:46</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -402,7 +402,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-23 06:03</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-23 20:46</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -2779,7 +2779,7 @@ function extraInfo(t) {
 const infoOf = (t) => (!VIEW ? null : VIEW.info[t] || (TICKERS[t] && TICKERS[t].extra ? extraInfo(t) : null));
 const whaleSel = () => WHALES.find((w) => w.id === WHALE_SEL) || null;
 // ═════════════ 5층 새로 떠오르는 유망주(2026-12-20): 테마 탭별 유망 종목(themes.json, 손으로 옮김) ═════════════
-// 탭 = 테마(AI-바이오 · AI-안보). 나스닥100 밖 종목의 시세 · 실적 · 재무는 서버가 함께 받음(build_data.py 의 EXTRA). 표 칸은 다른 층과 같은 계산(단계·위치·다음 할 일)
+// 탭 = 테마(AI-바이오 · AI-안보 · AI-네트워크). 한 종목이 두 탭에 있어도 됨(ATEN: 세부 분야는 고른 탭의 것). 나스닥100 밖 종목의 시세 · 실적 · 재무는 서버가 함께 받음(build_data.py 의 EXTRA). 표 칸은 다른 층과 같은 계산(단계·위치·다음 할 일)
 // RS는 나스닥100 100종목 사이 순위, 나스닥100 밖 종목은 시장 산업 조건 없이 RS 80+ 조건만 본다(LEAD_OK)
 let THEMES = [], THEME_SEL = null;
 async function loadThemes() {
@@ -3464,7 +3464,7 @@ function buildHelp() {
 <b>2층 산업</b> → 주도 산업은 어디인가?<br>
 <b>3층 종목</b> → 무엇을 살까? (매수 후보 · 주도주 · 전체)<br>
 <b>4층 내 종목</b> → 보유는 언제 파나, 관심은 언제 사나?<br>
-<b>5층 새로 떠오르는 유망주</b> → 새로 올라오는 테마(AI-바이오 · AI-안보)에 무엇이 있나?<br>
+<b>5층 새로 떠오르는 유망주</b> → 새로 올라오는 테마(AI-바이오 · AI-안보 · AI-네트워크)에 무엇이 있나?<br>
 <b>6층 다른 투자자</b> → 다른 사람은 무엇을 들고, 무엇을 보나?</div>
 <p>신호등이 <b>방어</b>면 좋은 차트가 있어도 새로 사지 않고, <b>대기</b>면 주도 산업 안 돌파만 평소 절반 비중으로 삽니다. 200일선을 다시 넘은 주도주의 <b>첫 박스 돌파</b>는 둘 다 예외로 평소 크기입니다. 사는 것은 <b>주도 산업의 주도주</b>(2단계 상승기 · RS ${RS_LEADER} 이상)가 <b>돌파(매수 범위)</b> · <b>형성(임박)</b>일 때만입니다. 눌린 날에는 사지 않습니다.</p>
 <p>매일 아침: ① 고정 바의 판정과 <b>★★ 보유의 팔기 · 정리 수</b> → ② 2층 표의 <b>주도 산업</b>(왼쪽 굵은 줄) → ③ 3층 <b>매수 후보</b>(주도 산업의 주도주)와 4층 ★ 관심 종목의 차트.</p>
@@ -3632,13 +3632,14 @@ function buildHelp() {
 <tr><td>주의</td><td>시가총액 = 분기 말 발행주식 수 × 그날 종가입니다(지금 PSR은 최근 분기 말, 직전 분기 PSR은 그 전 분기 말 주식 수). 주식 종류가 여럿이거나(GOOGL 등) 미국 예탁증서(ADR)로 상장한 회사는 주식 수 기준이 달라 시가총액이 틀릴 수 있습니다. 달러가 아닌 통화로 실적을 내는 회사(예: ASML 유로)는 오늘 환율로 바꿉니다. 큰 인수합병이 있으면 YoY가 부풀고, 회계 분기가 달력과 다른 회사도 있습니다. 주도주는 늘 PSR이 높아 보이므로 PSR은 매수·매도 신호가 아니라 "너무 빨리 부풀었나"를 보는 참고값입니다.</td></tr>
 </table>
 
-<h3 id="h-theme">5층 · 새로 떠오르는 유망주 <small>AI-바이오 · AI-안보</small></h3>
-<p>새로 올라오는 테마의 후보를 모아 봅니다. 위 줄의 이름(AI-바이오 · AI-안보)을 누르면 테마가 바뀝니다. 목록은 <code>themes.json</code>에 손으로 옮긴 것이고 투자 자문이 아닙니다. <b>후보를 찾는 자료</b>이고, 사고팔지는 다른 층처럼 차트와 내 규칙으로 정합니다. 나스닥100 밖 종목도 있어 2층 주도 산업에는 들어가지 않습니다.</p>
+<h3 id="h-theme">5층 · 새로 떠오르는 유망주 <small>AI-바이오 · AI-안보 · AI-네트워크</small></h3>
+<p>새로 올라오는 테마의 후보를 모아 봅니다. 위 줄의 이름(AI-바이오 · AI-안보 · AI-네트워크)을 누르면 테마가 바뀝니다. 목록은 <code>themes.json</code>에 손으로 옮긴 것이고 투자 자문이 아닙니다. <b>후보를 찾는 자료</b>이고, 사고팔지는 다른 층처럼 차트와 내 규칙으로 정합니다. 나스닥100 밖 종목도 있어 2층 주도 산업에는 들어가지 않습니다.</p>
 <table>
 <tr><td>칸</td><td>★ · 종목(티커와 한글 이름) · 세부 분야 · 1년 · 단계·위치 · 꼬리표 · 다음 할 일 · 3개월 등락 · 1년 등락 · 매출 · PSR. 단계·위치와 다음 할 일은 3층과 같은 계산입니다.</td></tr>
 <tr><td>3개월 등락</td><td>63거래일 전 종가 대비 지금 등락률입니다. 1년 등락보다 최근 흐름을 봅니다.</td></tr>
 <tr><td>RS · 다음 할 일</td><td>RS는 나스닥100 100종목 사이 순위(1-99)로 매깁니다. 나스닥100 밖 종목은 2층 주도 산업 조건이 없어서 <b>2단계 · RS ${RS_LEADER} 이상</b>이면 돌파 · 형성 때 "매수 검토"가 나옵니다. 시장이 방어이면 관찰만이고, 대기이면 절반 비중입니다.</td></tr>
 <tr><td>시세 · 실적 · 재무</td><td>나스닥100 밖 종목은 서버가 미국 아침 갱신 때 함께 받습니다. 처음 올린 날에는 "시세 아직 없음"으로 나오고 다음 갱신부터 채워집니다. 매출 · PSR은 하루 11종목씩 받아 며칠에 걸쳐 채워집니다.</td></tr>
+<tr><td>AI-네트워크<br>(26-12-23)</td><td>기업이 AI를 쓰면서 사내망 장비와 시스템을 바꾸는 흐름입니다(교체 시기 · 양자내성암호 전환이 겹침). 고른 기준은 셋입니다: 네트워크 장비 · 시스템이 본업, 최근 분기 매출이 1년 전보다 10% 이상 증가, CSCO · ANET · EXTR과 시장을 뺀 최근 가중 상관 0.25 이상. 상관은 CSCO 0.35 · ANET 0.37 · EXTR 0.34 · UI 0.25 · FFIV 0.27 · ATEN 0.38입니다(반감기 63거래일, 26-12-21까지). ATEN은 보안주와도 0.34라 AI-안보와 두 탭에 있습니다. 뺀 종목: FTNT · PANW · NET · RDWR은 보안주와 훨씬 가까워 AI-안보에만, NTCT · AKAM은 매출 성장이 느려서, CDW · NSIT · PLUS는 유통 회사이고 상관이 낮아서. 약점: 셋끼리의 상관도 0.32-0.38로 느슨하고, 기준은 숫자를 본 뒤에 정했고, 12월 급등 직후라 여섯 종목 모두 50일선보다 20-49% 위에 있습니다. 테마에 들었다고 사는 것이 아니라 표의 단계·위치로 종목마다 정합니다(26-12-22에는 CSCO · ANET만 돌파 매수 범위, EXTR · ATEN은 추격 금지, FFIV는 이탈, UI는 1단계).</td></tr>
 <tr><td>목록 고치기</td><td><code>themes.json</code>에 탭(이름 · 설명)과 종목(티커 · 한글 이름 · 세부 분야)을 적고, <code>profiles.json</code>에 기업 프로필을 더한 뒤 <code>python3 scripts/check_profiles.py</code>로 맞는지 확인합니다.</td></tr>
 </table>
 
