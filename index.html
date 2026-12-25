@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-12-23 20:46</title>
+<title>추세 대시보드 v26-12-25 14:31</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -402,7 +402,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-23 20:46</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-25 14:31</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -2873,7 +2873,7 @@ function renderKimjin(box) {
     (noD.length && short.length ? " · " : "") + (short.length ? "일봉이 짧아 아직 표에 안 나옴: " + short.join(", ") : "");
   box.innerHTML = '<div class="whd">' + chips + '<span class="muted" title="' + pfEsc(F.about || "") + '">' + pfEsc(F.fund) + ' · <b class="wb">' + md(F.asOf) + "</b> " + pfEsc(String(F.readTo || "").replace(/^\S+ /, "")) + "까지 읽음 · 학습 노트에서 옮김</span></div>" +
     '<div class="kjmp"><span><b class="k">주식</b><b>' + pp(mp.stock) + '</b></span><span><b class="k">SHY</b>' + pp(mp.shy) + '</span><span><b class="k">현금</b>' + pp(mp.cash) +
-    '</span><span class="muted">기준학기</span><span><b class="k">마지막 변경</b>' + pfEsc(mp.last) + '</span><span><b class="k">다음</b>' + pfEsc(mp.next) + "</span></div>" +
+    '</span><span class="muted">기준학기</span><span><b class="k">마지막 변경</b>' + pfEsc(mp.last) + "</span>" + (mp.view ? '<span><b class="k">시장뷰</b>' + pfEsc(mp.view) + "</span>" : "") + '<span><b class="k">다음</b>' + pfEsc(mp.next) + "</span></div>" +
     (missTxt ? '<div class="muted wmiss">' + missTxt + "</div>" : "") +
     '<div class="kjh">포트 <span class="muted">그가 들고 있거나 살 것</span></div><div class="tblwrap kj" id="tb-whale"></div>' +
     '<div class="kjh">시장 재는 자 <span class="muted">그가 판정에 쓰는 것 · 사려는 것이 아님 · 묶음을 누르면 펼침</span></div><div class="tblwrap kj" id="tb-kjg"></div>';
@@ -3647,10 +3647,10 @@ function buildHelp() {
 <p>다른 투자자가 <b>무엇을 들고 있고 무엇을 보는지</b> 한 표로 봅니다. 위 줄의 이름을 누르면 바뀝니다(처음엔 김진). 모두 <b>후보를 찾는 자료</b>이고 투자 자문이 아닙니다. 따를지, 사고팔지는 다른 층처럼 차트(단계·위치·다음 할 일)와 내 규칙으로 정합니다.</p>
 <p><b>김진 탭</b>: 김진(찐쌤 실전투자 스터디)의 MP와 그가 말한 종목을 라이브·유튜브 학습 노트에서 손으로 옮긴 것입니다(<code>follow/kimjin.json</code>). 그가 MP를 바꾸거나 새 종목을 말하면 그 파일만 고칩니다. 한국 종목 · ETF · 채권 · 지수 · 금리 · 환율 · 원자재 · 코인도 차트가 있으면 넣을 수 있습니다.</p>
 <table>
-<tr><td>위 줄</td><td>어디까지 읽고 옮겼는지(날짜 · 회차) · MP 합계(주식 · SHY · 현금, 기준학기) · 마지막 변경 · 다음에 할 것.</td></tr>
+<tr><td>위 줄</td><td>어디까지 읽고 옮겼는지(날짜 · 회차) · MP 합계(주식 · SHY · 현금, 기준학기) · 마지막 변경 · 시장뷰(그가 지금 시장을 보는 눈, 가장 최근 것만) · 다음 조건.</td></tr>
 <tr><td>포트</td><td>그가 들고 있거나 살 것: MP 보유 → 편입 예정 → 관심 풀 → 수요 사이클 신호 → 후보 → 주시. 묶음 이름 옆 글은 그가 그 묶음을 보는 이유입니다.</td></tr>
 <tr><td>시장 재는 자</td><td>그가 시장을 판정할 때 보는 것(지수 · 금리 · 달러 · 원자재 · 위험 심리 · AI H/W · 한국 · 아시아). <b>사려는 것이 아닙니다.</b> 처음엔 접혀 있고 묶음을 누르면 펼칩니다.</td></tr>
-<tr><td>김진 메모</td><td>그가 그 종목에 대해 한 최근 말과 회차. 그가 기준선을 말했으면(예: SOX 11/20-25 최저 종가) 지금 거리를 붙이고, 아래면 주황입니다.</td></tr>
+<tr><td>김진 메모</td><td>그가 그 종목에 대해 한 말과 회차, 최근 말이 맨 앞(칸에서 잘린 뒷부분은 마우스를 올리면 전체). 그가 기준선을 말했으면(예: SOX 11/20-25 최저 종가) 지금 거리를 붙이고, 아래면 주황입니다.</td></tr>
 <tr><td>언급일 대비</td><td>그가 처음 말한 날(학습 노트 기준) 종가 대비 지금 등락. 같은 기간 QQQ보다 많이 오르면 <span class="chg-up">빨강</span>입니다. <b>그의 수익이 아닙니다.</b> MP 보유는 그가 산 날을 몰라 비웁니다.</td></tr>
 <tr><td>MP 비중</td><td>기준학기 비중(다른 학기는 적지 않는다). 편입 예정은 아래 "예정".</td></tr>
 <tr><td>단계 · 위치</td><td>주식 · ETF는 다른 층과 같습니다. 지수 · 금리 · 환율 · 원자재 · 코인은 <b>단계만</b> 보입니다(가격 추세만, 사는 자리 말은 뺌). 예: VIX 2단계 상승기 = 공포가 오르는 추세, 2-10년 금리차 4단계 하락기 = 금리차가 줄어드는 추세.</td></tr>
