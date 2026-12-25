@@ -802,6 +802,7 @@ def settle_pending(hist, pending, series, today):
 
 # ═════════ 5층 다른 투자자(김진 등) 목록: 대시보드에 없는 것만 따로 받음 ═════════
 FOLLOW_DIR = os.path.join(ROOT, "follow")
+MIN_BARS = 2               # 새 상장 종목은 일봉 2개부터(index.html MIN_BARS와 같은 값)
 FOLLOW_DAYS = 460          # 1년 표시 252 + 200일선 + 단계(20일 기울기·10일 유지)
 KR_CODE = re.compile(r"(\d{6})\.(KS|KQ)")
 US_TICKER = re.compile(r"[A-Z][A-Z0-9.]{0,6}")
@@ -860,7 +861,7 @@ def follow_naver(code):
         if float(h) <= 0 or float(l) <= 0 or float(c) <= 0:    # 거래 정지일
             continue
         rows.append([f"{d[:4]}-{d[4:6]}-{d[6:]}", _num(float(h)), _num(float(l)), _num(float(c)), int(v)])
-    if len(rows) < 5:             # 새 상장(예: ANT 13일)도 저장, 화면이 "일봉이 짧아"로 알림
+    if len(rows) < MIN_BARS:      # 새 상장도 둘째 날부터 저장(화면 MIN_BARS와 같음)
         raise ValueError(f"일봉 {len(rows)}개")
     try:
         rows += naver_recent(code)    # 뒤에 붙인 것이 _dedupe에서 이김
@@ -905,7 +906,7 @@ def follow_yahoo(sym):
         if h is None or l is None or c is None:
             continue
         rows.append([dt.datetime.fromtimestamp(ts, ZoneInfo(tz)).date().isoformat(), _num(h), _num(l), _num(c), int(q["volume"][i] or 0)])
-    if len(rows) < 5:             # 새 상장(예: ANT 13일)도 저장, 화면이 "일봉이 짧아"로 알림
+    if len(rows) < MIN_BARS:      # 새 상장도 둘째 날부터 저장(화면 MIN_BARS와 같음)
         raise ValueError(f"일봉 {len(rows)}개")
     return _dedupe(rows), {"cur": m.get("currency"), "type": m.get("instrumentType"), "tz": tz, "src": "yahoo"}
 
@@ -988,6 +989,9 @@ def fetch_follow(prev_follow, us_asof, only=None, have_series=None):
                 r, m_ = fn()
                 if not r:
                     why.append(f"{nm} 빈 응답")
+                    continue
+                if len(r) < 5 <= len(old.get(t) or []):           # 새 상장이 아닌데 몇 개만 온 응답: 긴 기록을 덮어쓰지 않음
+                    why.append(f"{nm} 일봉 {len(r)}개뿐")
                     continue
                 if nm == "Twelve Data" and (old_meta.get(t) or {}).get("type"):
                     m_ = {**m_, "type": old_meta[t]["type"]}      # SHY 같은 ETF를 EQUITY로 바꾸지 않게(화면 RS가 종류로 갈림)
