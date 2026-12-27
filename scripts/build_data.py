@@ -98,6 +98,26 @@ for _t in theme_tickers():
         EXTRA.append(_t)
 ALL = STOCKS + EXTRA          # 시세·실적·재무를 받을 개별 종목(QQQ 비중·구성 비교는 STOCKS만)
 
+SKIP_FUND_FOLLOW = {"QQQ", "SHY", "IEF", "HYG", "T10Y2Y"}
+
+
+def kimjin_us_tickers():
+    """6층 김진 탭(follow/kimjin.json)의 미국 개별주(시세는 follow.series, 재무는 Finviz 보조 수집)"""
+    try:
+        j = json.load(open(os.path.join(ROOT, "follow", "kimjin.json"), encoding="utf-8"))
+        out = []
+        for it in j.get("items", []):
+            t = str(it.get("t") or "").strip()
+            if t and t not in ALL and t not in SKIP_FUND_FOLLOW and re.fullmatch(r"[A-Z][A-Z0-9]*", t) and t not in out:
+                out.append(t)
+        return out
+    except Exception as e:
+        print(f"김진 미국 종목 읽기 실패 - {e}", flush=True)
+        return []
+
+
+FUND_ALL = ALL + kimjin_us_tickers()   # 재무(fund)를 유지·수집할 종목(ALL + 김진 탭 미국 개별주)
+
 KEY = os.environ.get("TWELVE_DATA_KEY", "").strip()
 RUN_MARKET = os.environ.get("RUN_MARKET", "us").strip().lower() or "us"   # us = 아침 미국 실행(전부) · asia = 저녁 한국·아시아 실행
 GAP = 8.0  # 초. 무료 키 분당 8회
@@ -545,6 +565,13 @@ FUND_BUDGET = 22
 FUND_KEEP_Q = 9          # 분기 매출 몇 개를 남길지(YoY 4분기 + 직전 분기 TTM에 충분)
 FUND_RETRY_DAYS = 2      # 새 실적이 아직 Alpha Vantage에 안 올라왔으면 며칠 뒤 다시
 FUND_REFRESH_DAYS = 120  # 실적과 상관없이 다시 받는 간격
+FINVIZ_BUDGET = 25       # 실행당 Finviz 보조 재무 수집 상한(차단 방지)
+FINVIZ_GAP = 1.0         # 초. Finviz 요청 간격
+FINVIZ_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/json, */*;q=0.8",
+    "Referer": "https://finviz.com/",
+}
 
 
 def _num(v):
@@ -619,6 +646,70 @@ def fetch_fund_av(sym, close):
         return None
 
 
+def _fv_date(s):
+    s = str(s or "").strip()
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
+    if m:
+        return f"{int(m.group(3)):04d}-{int(m.group(1)):02d}-{int(m.group(2)):02d}"
+    return s if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s) else None
+
+
+def _fv_num(s, allow_zero=False):
+    s = str(s or "").strip().replace(",", "")
+    if not s or s in ("-", "N/A", "None"):
+        return None
+    try:
+        v = float(s)
+    except ValueError:
+        return None
+    return (v if v >= 0 else None) if allow_zero else (v if v > 0 else None)
+
+
+def fetch_fund_finviz(sym):
+    """Finviz 분기 손익계산서(IQ)에서 분기 매출과 주식 수 수집(Alpha Vantage 실패·한도 보조).
+    차단·네트워크 오류는 'err', 매출 없음은 None."""
+    url = "https://finviz.com/api/statement.ashx?" + urllib.parse.urlencode({"t": sym, "so": "F", "s": "IQ"})
+    try:
+        req = urllib.request.Request(url, headers=FINVIZ_HEADERS)
+        with urllib.request.urlopen(req, timeout=20) as r:
+            j = json.loads(r.read().decode("utf-8", errors="ignore"))
+    except Exception as e:
+        print(f"  재무(Finviz) {sym}: 접속 실패 - {e}", flush=True)
+        return "err"
+    cur = str(j.get("currency") or "USD").upper()
+    if not re.fullmatch(r"[A-Z]{3}", cur):
+        cur = "USD"
+    d = j.get("data") or {}
+    dates = d.get("Period End Date") or []
+    revs = d.get("Total Revenue") or []
+    shs = d.get("Shares Outstanding") or []
+    rows, sh_rows, seen = [], [], set()
+    for i, raw_d in enumerate(dates):
+        iso = _fv_date(raw_d)
+        if not iso or iso in seen:
+            continue
+        rv = _fv_num(revs[i] if i < len(revs) else None, allow_zero=True)
+        sv = _fv_num(shs[i] if i < len(shs) else None, allow_zero=False)
+        if rv is not None:
+            seen.add(iso)
+            rows.append([iso, round(rv * 1_000_000.0, 2)])
+        if sv is not None:
+            sh_rows.append([iso, round(sv * 1_000_000.0)])
+    rows.sort(key=lambda x: x[0], reverse=True)
+    sh_rows.sort(key=lambda x: x[0], reverse=True)
+    if not rows or not any(v > 0 for _, v in rows):
+        print(f"  재무(Finviz) {sym}: 분기 매출 없음", flush=True)
+        return None
+    rows = rows[:FUND_KEEP_Q]
+    sh_map = dict(sh_rows)
+    sh = sh_map.get(rows[0][0]) or (sh_rows[0][1] if sh_rows else None)
+    sh1 = sh_map.get(rows[1][0]) if len(rows) > 1 else None
+    out = {"cur": cur, "q": rows, "sh": sh, "sh1": sh1, "src": "finviz"}
+    if sh_rows:
+        out["shq"] = sh_rows[:5]
+    return out
+
+
 def fund_need(s, f, hist, today_s):
     """다시 받을 필요와 우선순위(작을수록 먼저). 필요 없으면 None"""
     if f and f.get("tried") and (dt.date.fromisoformat(today_s) - dt.date.fromisoformat(f["tried"])).days < FUND_RETRY_DAYS:
@@ -636,33 +727,82 @@ def fund_need(s, f, hist, today_s):
     return None
 
 
-def update_fund(prev_fund, hist, series, today_s):
-    fund = {s: v for s, v in (prev_fund or {}).items() if s in ALL}
-    if not AV_KEY:
-        return fund
-    todo = sorted((p, s) for s in ALL if s in series and (p := fund_need(s, fund.get(s), hist, today_s)) is not None)
-    todo = todo[:FUND_BUDGET // 2]
-    print(f"재무 받기 (Alpha Vantage): {len(todo)}종목 {[s for _, s in todo]}", flush=True)
-    for (pri, _), s in todo:
-        got = fetch_fund_av(s, series[s][-1][3])
-        if got == "limit":
-            print("  Alpha Vantage 하루 한도 — 나머지는 내일", flush=True)
-            break
-        old = fund.get(s) or {}
-        if got is None:
-            fund[s] = dict(old, tried=today_s)
-            continue
-        if old.get("q") and got["q"] and got["q"][0][0] <= old["q"][0][0] and pri == 0:
-            print(f"  재무 {s}: 새 분기가 아직 없음({got['q'][0][0]}) — {FUND_RETRY_DAYS}일 뒤 다시", flush=True)
-            # ADR 환산(adr)을 한 종목은 이미 나눈 주식 수를 그대로 둠(새 값으로 바꾸면 sh만 다시 커짐)
-            fund[s] = dict(old, sh=(old.get("sh") if old.get("adr") else got["sh"] or old.get("sh")), tried=today_s)
-            continue
-        fund[s] = {"cur": got["cur"], "q": got["q"] or old.get("q", []), "sh": got["sh"] or old.get("sh"), "sh1": got.get("sh1") or old.get("sh1"), "shq": got.get("shq") or old.get("shq"), "at": today_s}
-        q = fund[s]["q"]
-        print(f"  재무 {s}: 분기 {len(q)}개, 최근 {q[0][0] if q else '-'} ({got['cur']}), 주식 수 환산 {fund[s]['sh']}", flush=True)
-        if got.get("limit"):
-            print("  Alpha Vantage 하루 한도 — 나머지는 내일", flush=True)
-            break
+def update_fund(prev_fund, hist, series, today_s, follow_series=None):
+    fund = {s: v for s, v in (prev_fund or {}).items() if s in FUND_ALL}
+    avail = set(series) | set(follow_series or {})
+    av_failed = []
+    if AV_KEY:
+        todo_av = sorted((p, s) for s in ALL if s in series and (p := fund_need(s, fund.get(s), hist, today_s)) is not None)
+        todo_av = todo_av[:FUND_BUDGET // 2]
+        print(f"재무 받기 (Alpha Vantage): {len(todo_av)}종목 {[s for _, s in todo_av]}", flush=True)
+        for (pri, _), s in todo_av:
+            got = fetch_fund_av(s, series[s][-1][3])
+            if got == "limit":
+                print("  Alpha Vantage 하루 한도 — 나머지는 Finviz 보조 수집으로 넘김", flush=True)
+                av_failed.append((pri, s))
+                break
+            old = fund.get(s) or {}
+            if got is None:
+                av_failed.append((pri, s))
+                continue
+            if old.get("q") and got["q"] and got["q"][0][0] <= old["q"][0][0] and pri == 0:
+                print(f"  재무 {s}: 새 분기가 아직 없음({got['q'][0][0]}) — {FUND_RETRY_DAYS}일 뒤 다시", flush=True)
+                # ADR 환산(adr)을 한 종목은 이미 나눈 주식 수를 그대로 둠(새 값으로 바꾸면 sh만 다시 커짐)
+                fund[s] = dict(old, sh=(old.get("sh") if old.get("adr") else got["sh"] or old.get("sh")), tried=today_s)
+                continue
+            fund[s] = {"cur": got["cur"], "q": got["q"] or old.get("q", []), "sh": got["sh"] or old.get("sh"), "sh1": got.get("sh1") or old.get("sh1"), "shq": got.get("shq") or old.get("shq"), "at": today_s}
+            q = fund[s]["q"]
+            print(f"  재무 {s}: 분기 {len(q)}개, 최근 {q[0][0] if q else '-'} ({got['cur']}), 주식 수 환산 {fund[s]['sh']}", flush=True)
+            if got.get("limit"):
+                print("  Alpha Vantage 하루 한도 — 나머지는 Finviz 보조 수집으로 넘김", flush=True)
+                break
+
+    # 2차 보조 수집(Finviz): Alpha Vantage 실패·한도 종목 + 남은 FUND_ALL(김진 탭 미국 개별주 포함)
+    fv_seen = set()
+    todo_fv = []
+    for pri, s in av_failed:
+        if s not in fv_seen:
+            todo_fv.append(((pri, ""), s))
+            fv_seen.add(s)
+    for p, s in sorted((p, s) for s in FUND_ALL if s in avail and s not in fv_seen and (p := fund_need(s, fund.get(s), hist, today_s)) is not None):
+        todo_fv.append((p, s))
+        fv_seen.add(s)
+    todo_fv = todo_fv[:FINVIZ_BUDGET]
+    if todo_fv:
+        print(f"재무 보조 받기 (Finviz): {len(todo_fv)}종목 {[s for _, s in todo_fv]}", flush=True)
+        errs = 0
+        for (pri, _), s in todo_fv:
+            got = fetch_fund_finviz(s)
+            old = fund.get(s) or {}
+            if got == "err":
+                errs += 1
+                if errs >= 3:
+                    print("  Finviz 연속 3회 접속 실패 — 보조 수집 중단", flush=True)
+                    break
+                time.sleep(FINVIZ_GAP)
+                continue
+            errs = 0
+            if got is None:
+                fund[s] = dict(old, tried=today_s)
+                time.sleep(FINVIZ_GAP)
+                continue
+            if old.get("q") and got["q"] and got["q"][0][0] <= old["q"][0][0] and pri == 0:
+                print(f"  재무(Finviz) {s}: 새 분기가 아직 없음({got['q'][0][0]}) — {FUND_RETRY_DAYS}일 뒤 다시", flush=True)
+                fund[s] = dict(old, sh=(old.get("sh") if old.get("adr") else got["sh"] or old.get("sh")), tried=today_s)
+                time.sleep(FINVIZ_GAP)
+                continue
+            fund[s] = {
+                "cur": got["cur"],
+                "q": got["q"] or old.get("q", []),
+                "sh": got["sh"] or old.get("sh"),
+                "sh1": got.get("sh1") or old.get("sh1"),
+                "shq": got.get("shq") or old.get("shq"),
+                "at": today_s,
+                "src": "finviz",
+            }
+            q = fund[s]["q"]
+            print(f"  재무(Finviz) {s}: 분기 {len(q)}개, 최근 {q[0][0] if q else '-'} ({got['cur']}), 주식 수 {fund[s]['sh']}", flush=True)
+            time.sleep(FINVIZ_GAP)
     return fund
 
 
@@ -1176,7 +1316,7 @@ def main():
     if pending:
         print(f"  거래량 확인 기다리는 발표일 {len(pending)}건: {pending}", flush=True)
 
-    fund = update_fund(prev.get("fund"), hist, series, today.isoformat())
+    fund = update_fund(prev.get("fund"), hist, series, today.isoformat(), follow.get("series") if isinstance(follow, dict) else None)
     adr_fix(fund, ndxw, series)
     curs = {f.get("cur") for f in fund.values() if re.fullmatch(r"[A-Z]{3}", f.get("cur") or "") and f.get("cur") != "USD"}
     if curs:

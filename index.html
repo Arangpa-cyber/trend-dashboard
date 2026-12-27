@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>추세 대시보드 v26-12-27 21:29</title>
+<title>추세 대시보드 v26-12-27 23:16</title>
 <!-- 차트 라이브러리: 저장소 안 사본을 먼저(외부 CDN이 막혀도 열리게), 없으면 unpkg -->
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
 <script>window.LightweightCharts || document.write('<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
@@ -410,7 +410,7 @@
 <body>
 <header class="wrapw">
   <div class="topline">
-    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-27 21:29</span></h1>
+    <h1><img class="logo" src="logo.svg" alt="">추세 대시보드<span class="ver">v26-12-27 23:16</span></h1>
     <div class="topbtns"><span class="nwrap"><button id="bell" title="QQQ(나스닥100) 구성 변경 알림">🔔<b id="bellN" hidden></b></button><div id="nPanel" hidden></div></span><button id="helpBtn" title="이 화면 보는 법">? 도움말</button><button id="gear" title="API 키·데이터 설정">⚙ 설정</button></div>
   </div>
   <div id="settings" hidden>
@@ -2227,11 +2227,18 @@ function calcFund(t) {
   const f = FUND[t], d = DATA[t];
   if (!f || !f.q || f.q.length < 2 || !d || !d.length) return null;
   const q = f.q;                                           // [[분기 끝, 매출]] 최신이 앞
-  const yoy = (i) => { const j = q.findIndex((z, k) => k > i && Math.abs(dayGap(q[i][0], z[0]) - 365) <= 25); return j < 0 ? null : q[i][1] / q[j][1] - 1; };
-  const ttm = (i) => {                                     // 이어진 4개 분기 합(분기 간격 75-105일)
-    if (q.length < i + 4) return null;
-    for (let k = i; k < i + 3; k++) { const g = dayGap(q[k][0], q[k + 1][0]); if (g < 75 || g > 105) return null; }
-    return q[i][1] + q[i + 1][1] + q[i + 2][1] + q[i + 3][1];
+  const yoy = (i) => { const j = q.findIndex((z, k) => k > i && Math.abs(dayGap(q[i][0], z[0]) - 365) <= 25); return j < 0 || !(q[j][1] > 0) ? null : q[i][1] / q[j][1] - 1; };
+  const ttm = (i) => {                                     // 이어진 4개 분기(75-105일) 또는 반기 공시 2개(165-200일, 예: CCEP) 합
+    if (q.length >= i + 4) {
+      let ok4 = true;
+      for (let k = i; k < i + 3; k++) { const g = dayGap(q[k][0], q[k + 1][0]); if (g < 75 || g > 105) { ok4 = false; break; } }
+      if (ok4) { const s = q[i][1] + q[i + 1][1] + q[i + 2][1] + q[i + 3][1]; return s > 0 ? s : null; }
+    }
+    if (q.length >= i + 2) {
+      const g = dayGap(q[i][0], q[i + 1][0]);
+      if (g >= 165 && g <= 200) { const s = q[i][1] + q[i + 1][1]; return s > 0 ? s : null; }
+    }
+    return null;
   };
   const fx = !/^[A-Z]{3}$/.test(f.cur || "") || f.cur === "USD" ? 1 : FX[f.cur];   // 통화가 "NONE" 등으로 오면 달러로 봄
   const hist = (EARN_HIST[t] || []).slice().sort();
@@ -2269,7 +2276,7 @@ function fundTip(t) {
   return qName(f.q0) + (f.rep0 ? " · " + md(f.rep0) + " 발표" : "") + (f.stale ? " · 새 분기 실적 반영 대기" : "") +
     " · 매출 YoY 최근 4분기: " + f.hist.map((z) => pctI(z.g)).join(" → ") +
     (f.psr != null ? " · PSR " + psrF(f.psr) + (f.psr1 != null ? " (직전 분기 실적 다음 날 " + md(f.at1) + " " + psrF(f.psr1) + ")" : "") : "") +
-    (f.ttm ? " · 4분기 매출 " + usdF(f.ttm) : "") + (f.mc ? " · 시총 " + usdF(f.mc) : "") + (/^[A-Z]{3}$/.test(f.cur || "") && f.cur !== "USD" ? " · " + f.cur + " 매출을 오늘 환율로 환산" : "") + (FUND[t] && FUND[t].adr ? " · 주식 수는 ADR 기준(1 ADR = 보통주 " + FUND[t].adr + "주로 환산)" : "");
+    (f.ttm ? " · 4분기 매출 " + usdF(f.ttm) : "") + (f.mc ? " · 시총 " + usdF(f.mc) : "") + (/^[A-Z]{3}$/.test(f.cur || "") && f.cur !== "USD" ? " · " + f.cur + " 매출을 오늘 환율로 환산" : "") + (FUND[t] && FUND[t].adr ? " · 주식 수는 ADR 기준(1 ADR = 보통주 " + FUND[t].adr + "주로 환산)" : "") + (FUND[t] && FUND[t].src === "finviz" ? " · 출처 Finviz" : "");
 }
 function revCell(t) {
   const f = fundOf(t);
@@ -3593,6 +3600,28 @@ async function loadPressNotices() {
     if (p.checkedAt) NEWS_AT = p.checkedAt;
   } catch (e) {}
 }
+// Finviz 보조 재무 자료: data.json에 비어 있거나 분기 간격이 깨진 종목을 fund-finviz.json으로 보완(없거나 깨져도 나머지 화면은 그대로)
+async function loadFundFinviz() {
+  try {
+    const r = await fetch("fund-finviz.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();
+    const hasTtm = (q) => {
+      if (!q || q.length < 2) return false;
+      if (q.length >= 4 && [0, 1, 2].every((k) => { const g = dayGap(q[k][0], q[k + 1][0]); return g >= 75 && g <= 105; })) return true;
+      const g = dayGap(q[0][0], q[1][0]);
+      return g >= 165 && g <= 200;
+    };
+    for (const [t, v] of Object.entries((j && j.items) || {})) {
+      if (!v || !v.q || !v.q.length) continue;
+      const cur = FUND[t];
+      const curOk = cur && cur.q && cur.q.length >= 2 && cur.sh && hasTtm(cur.q);
+      const newer = !cur || !cur.q || !cur.q.length || v.q[0][0] > cur.q[0][0];
+      if (!curOk || newer) FUND[t] = v;
+    }
+    FUND_MEMO = {};
+  } catch (e) {}
+}
 // (가) 서버 모드: 같은 주소의 data.json (GitHub Pages)
 async function loadServer() {
   if (location.protocol === "file:") return false;
@@ -3611,7 +3640,7 @@ async function loadServer() {
     if (j.ndxw && Object.keys(j.ndxw).length > 90) { NDXW = j.ndxw; NDXW_AT = j.ndxwAt || QQQ_W_AT; } else { NDXW = QQQ_W; NDXW_AT = QQQ_W_AT; }
     SERVER = { generated: j.generated, generatedAsia: j.generatedAsia || null };
     NOTICES = j.notices || []; NEWS_AT = j.newsCheckedAt || null; NDXW_SRC_AT = j.ndxwAt || null;
-    await loadPressNotices();
+    await Promise.all([loadPressNotices(), loadFundFinviz()]);
     renderBell();
     renderAll();
     await showRefreshInfo();
@@ -3844,7 +3873,7 @@ function buildHelp() {
 <tr><td>매출</td><td><b>위 숫자</b>: 실적을 발표한 가장 최근 분기 매출의 전년 같은 분기 대비 성장률(YoY). <b>아래 숫자</b>: 그 전 분기 YoY와의 차이(%p). <span class="chg-up">▲</span>면 성장이 빨라지는 중(가속), <span class="chg-down">▼</span>면 느려지는 중입니다. 오닐은 매출 25% 이상 성장, 또는 몇 분기 이어진 가속을 봅니다.</td></tr>
 <tr><td>PSR</td><td><b>위 숫자</b>: 오늘 시가총액 ÷ 최근 4개 분기 매출 합(TTM). 계절 영향이 없고 100종목을 같은 잣대로 비교하려고 TTM을 씁니다(고성장주는 과거 매출이 섞여 높게 나오는 약점). <b>아래 숫자</b>: 직전 분기 실적 발표 다음 거래일의 PSR(그날 종가 ÷ 그때의 4개 분기 매출)과의 차이. <span class="chg-up">▲</span>면 매출보다 주가가 더 올라 비싸진 것, <span class="chg-down">▼</span>면 싸진 것입니다.</td></tr>
 <tr><td>확대 차트</td><td>프로필 아래 한 줄: 매출 YoY와 가속, 최근 4분기 YoY 흐름, PSR과 직전 분기 대비 변화, 최근 4분기 PSR 흐름(각 분기 실적 발표 다음 거래일 종가 × 그 분기 말 주식 수 ÷ 그 분기까지 4개 분기 매출), 어느 분기인지·발표일·4분기 매출·시가총액. 칸에 마우스를 올려도 같은 내용이 보입니다.</td></tr>
-<tr><td>자료</td><td>서버가 Alpha Vantage에서 분기 매출과 분기 말 발행주식 수를 받습니다. 무료 키 한도 때문에 하루 11종목씩 받고(처음 100종목은 약 9일), 그 뒤로는 새 실적이 나온 종목만 다시 받습니다. 아직 못 받았으면 "-"입니다. 실적 발표 뒤 새 분기가 아직 안 올라왔으면 확대 차트에 <span class="wtag">새 분기 반영 대기</span>가 붙습니다.</td></tr>
+<tr><td>자료</td><td>서버가 Alpha Vantage에서 분기 매출과 분기 말 발행주식 수를 받고, Alpha Vantage가 실패하거나 한도에 걸린 종목은 Finviz 분기 손익계산서(<code>fund-finviz.json</code> 보조 포함)로 채웁니다. 반기 공시 기업(예: CCEP)은 이어진 2개 반기 합으로 1년 매출을 계산합니다. 아직 못 받았으면 "-"입니다. 실적 발표 뒤 새 분기가 아직 안 올라왔으면 확대 차트에 <span class="wtag">새 분기 반영 대기</span>가 붙습니다.</td></tr>
 <tr><td>주의</td><td>시가총액 = 분기 말 발행주식 수 × 그날 종가입니다(지금 PSR은 최근 분기 말, 직전 분기 PSR은 그 전 분기 말 주식 수). 주식 종류가 여럿이거나(GOOGL 등) 미국 예탁증서(ADR)로 상장한 회사는 주식 수 기준이 달라 시가총액이 틀릴 수 있습니다. 달러가 아닌 통화로 실적을 내는 회사(예: ASML 유로)는 오늘 환율로 바꿉니다. 큰 인수합병이 있으면 YoY가 부풀고, 회계 분기가 달력과 다른 회사도 있습니다. 주도주는 늘 PSR이 높아 보이므로 PSR은 매수·매도 신호가 아니라 "너무 빨리 부풀었나"를 보는 참고값입니다.</td></tr>
 </table>
 
