@@ -66,8 +66,8 @@ if (HAS_NEW) {
 }
 const rate = (day) => (RATE.size ? RATE.get(day) || 0 : 3);
 
-// opt.lead false = 주도 산업 조건 뺌(산업이 없는 world('sp')용) · opt.rsMin = RS 문턱(기본 80)
-function build(name, { lead = true, rsMin = 80 } = {}) {
+// opt.lead false = 주도 산업 조건 뺌(산업이 없는 world('sp')용) · opt.rsMin = RS 문턱(기본 80) · opt.market false = 1층 판정으로 거르지 않음(신호에 mk · lead만 적음)
+function build(name, { lead = true, rsMin = 80, market = true } = {}) {
   const W = world(name), S = state(W), A = W.A, M200 = {}, ATR = {};
   for (const t of W.TK) { M200[t] = A.smaArr(W.D[t].map((r) => r.c), 200); ATR[t] = calcAtr14(W.D[t]); }
   const gate = (t, i, box) => {
@@ -76,8 +76,8 @@ function build(name, { lead = true, rsMin = 80 } = {}) {
     const mk = S.MK[qi], rs = S.RSd[qi][t]; if (rs == null || rs < rsMin) return null;
     const g = A.regimeOf(d.slice(Math.max(0, i + 1 - W.NS), i + 1)); if (!g) return null;
     if (!(g.r === 2 || (g.dist > 0 && g.s > 0))) return null;
-    const grp = W.grpOf[t] || null; if (lead && !(grp === A.SOLO_G || (grp != null && S.LEADd[qi].has(grp)))) return null;
-    return mk === 'go' || mk === 'wait' || (mk === 'stop' && box === 1) ? { rs, mk } : null;
+    const grp = W.grpOf[t] || null, inLead = grp === A.SOLO_G || (grp != null && S.LEADd[qi].has(grp)); if (lead && !inLead) return null;
+    return !market || mk === 'go' || mk === 'wait' || (mk === 'stop' && box === 1) ? { rs, mk, lead: inLead } : null;
   };
   const trade = (t, i, box, stop) => {
     const d = W.D[t], m = M200[t], en = d[i].c, s0 = Math.max(stop, en * 0.9), R = en - s0, first = box <= 1;
