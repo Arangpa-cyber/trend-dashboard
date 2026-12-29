@@ -105,7 +105,7 @@ function build(name) {
     return out;
   };
   const newBase = (o) => { const out = []; for (const t of W.TK) if (W.D[t].length > WK52) for (const z of scanBase52(W.D[t], M200[t], o).signals) add(out, t, z.i, z.box, z.from, z.top, { len: z.len, dep: z.dep }); return out; };
-  const port = (evs, slots) => {
+  const port = (evs, slots, log) => {   // log: 배열을 주면 실제로 산 신호를 담음
     const by = new Map(); for (const e of evs) { if (!by.has(e.day)) by.set(e.day, []); by.get(e.day).push(e); }
     let cash = 1, pos = [], eq = [];
     for (let qi = W.qi0; qi <= W.qi1; qi++) {
@@ -115,7 +115,7 @@ function build(name) {
       const e0 = cash + mv;
       for (const e of (by.get(day) || []).filter((e) => !pos.some((p) => p.t === e.t)).sort((a, b) => b.rs - a.rs)) {
         if (pos.length >= slots) break; const amt = Math.min(cash, (e0 / slots) * (e.mk === 'wait' && !e.first ? 0.5 : 1)); if (amt < e0 * 0.02) continue;
-        cash -= amt; pos.push({ t: e.t, en: e.en, exitI: e.exitI, amt, px: e.en }); mv += amt;
+        cash -= amt; pos.push({ t: e.t, en: e.en, exitI: e.exitI, amt, px: e.en }); mv += amt; if (log) log.push(e);
       }
       eq.push([day, cash + mv]);
     }
