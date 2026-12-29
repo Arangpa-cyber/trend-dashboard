@@ -7,6 +7,8 @@
                                      구성: github.com/fja05680/sp500 (MIT) · 일봉: Yahoo(분할 반영, 큰 분배는 bt_fetch 와 같은 조정)
                                      상장폐지 · 인수된 종목은 Yahoo에 없어 빠짐(시험이 해마다 빠진 비율을 찍음)
   backtest/data/ff_momentum_daily.csv  프렌치 교수 자료: 앞 1년(최근 1달 뺌) 상승 순위 10묶음의 1926년부터 하루 수익(CRSP, 상장폐지 종목 포함)
+  backtest/data/ff/*.csv               프렌치 교수 자료(26-12-29 백지 시험용, `--ff` 이면 여기만 받음, 1분 안): 시장 · 현금 이자, 49개 업종,
+                                     값(장부 ÷ 시가) · 크기 · 이익률 묶음, 유럽 · 일본 · 아시아태평양의 시장과 상승 순위 묶음
 """
 import csv
 import gzip
@@ -26,6 +28,9 @@ import bt_fetch as bf  # noqa: E402
 CACHE = os.path.join(bf.DATA, "cache_sp500")     # 다시 받으려면 이 폴더를 지움
 IV_URL = "https://raw.githubusercontent.com/fja05680/sp500/master/" + urllib.parse.quote("S&P 500 Ticker Intervals.csv")
 FF_URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/10_Portfolios_Prior_12_2_Daily_CSV.zip"
+FF_BASE = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
+FF_SETS = ["F-F_Research_Data_Factors_daily", "49_Industry_Portfolios_daily", "Portfolios_Formed_on_BE-ME_Daily", "Portfolios_Formed_on_ME_Daily",
+           "Portfolios_Formed_on_OP_Daily"] + [r + x for r in ("Europe", "Japan", "Asia_Pacific_ex_Japan") for x in ("_3_Factors_Daily", "_6_Portfolios_ME_Prior_250_20_daily")]
 START, THREADS = "1990-01-01", 6
 
 
@@ -48,7 +53,19 @@ def worker(q):
         time.sleep(bf.GAP)
 
 
+def fetch_ff():
+    d = os.path.join(bf.DATA, "ff")
+    os.makedirs(d, exist_ok=True)
+    for name in FF_SETS:
+        z = zipfile.ZipFile(io.BytesIO(bf.get(FF_BASE + name + "_CSV.zip", bf.UA_WEB)))
+        raw = z.read(z.namelist()[0])
+        open(os.path.join(d, name + ".csv"), "wb").write(raw)
+        print(f"{name}: {len(raw) / 1e6:.1f}MB")
+
+
 def main():
+    if "--ff" in sys.argv:
+        return fetch_ff()
     os.makedirs(CACHE, exist_ok=True)
     iv = {}
     for r in csv.DictReader(io.StringIO(bf.get(IV_URL, bf.UA_WEB).decode("utf-8"))):
@@ -68,6 +85,7 @@ def main():
     bf.write_gz(os.path.join(bf.DATA, "sp500.json.gz"), {"intervals": iv, "series": series})
     z = zipfile.ZipFile(io.BytesIO(bf.get(FF_URL, bf.UA_WEB)))
     open(os.path.join(bf.DATA, "ff_momentum_daily.csv"), "wb").write(z.read(z.namelist()[0]))
+    fetch_ff()
     print(f"S&P 500 기록 {len(iv)}종목 중 일봉 {len(series)}종목 · 프렌치 자료 저장", flush=True)
 
 
