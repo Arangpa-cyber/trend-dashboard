@@ -8,7 +8,7 @@
 //   4) 같은 자료에서 갈아타기(쉬는 종목을 팔고 돌파 종목으로) 계좌가 통하나
 //   5) S&P 500에서 약해진 까닭이 '폭락 뒤 반등'인가(1년 새 고점 돌파인지 · 상승 전에 얼마나 빠져 있었는지로 나눔, 결과를 본 뒤 더한 질문)
 // 실행: node backtest/tests/26-12-29_base_zero_4_period.js [되풀이 수, 기본 60]
-const fs = require('fs'), path = require('path'), zlib = require('zlib');
+const fs = require('fs'), path = require('path');
 const Bd = require('../lib/data.js');
 const { mean, med, pct, P, ok, cagrMdd } = require('../lib/stats.js');
 const { run, exitOf } = require('./26-12-29_base_zero_3_wait_cost.js');
@@ -33,14 +33,14 @@ const P0 = require('./26-12-29_base_zero_panel.js'), NDXROWS = P0.build().rows;
 { const z = NDXROWS.filter((o) => brk(o, 0.8) && o.ex126 != null), [m, t] = cl(z, 'ex126'), se = m / t, need = (e, k) => Math.round(20 * ((k * se) / e) ** 2); console.log(`나스닥100 +80% 돌파 20년 평균 ${P(m)} 오차 ${P(se)} → 진짜 차이가 7.5%면 t 2에 ${need(0.075, 2)}년 · t 3에 ${need(0.075, 3)}년, 절반(3.75%)이면 ${need(0.0375, 2)}년 · ${need(0.0375, 3)}년`); }
 
 console.log('\n== 3. 처음 보는 종목: S&P 500 실제 구성, 나스닥100에 한 번이라도 있었던 종목은 뺌');
-const Z = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(Bd.DIR, 'sp500.json.gz')))), NDX = new Set(Object.keys(Bd.members().periods));
+const Z = Bd.sp500(), NDX = new Set(Object.keys(Bd.members().periods));
 const cal = Bd.market().series['^IXIC'].map((r) => r[0]).filter((d) => d >= '1996-01-02'), SER = {}, IDX = {}, rows = [], by = new Map(), cov = {};
 let nT = 0, nJump = 0;
 for (const t in Z.intervals) {
   const mem = (d) => Z.intervals[t].some(([s, e]) => s <= d && (e === null || d < e)), D = Z.series[t] || [], idx = {}; D.forEach((r, i) => (idx[r[0]] = i));
   for (let k = 0; k < cal.length; k += 21) if (mem(cal[k])) { const z = (cov[cal[k].slice(0, 4)] = cov[cal[k].slice(0, 4)] || [0, 0]); z[1]++; z[0] += idx[cal[k]] != null; }
   if (NDX.has(t) || D.length < 300) continue;
-  const c = D.map((r) => r[1]), L = c.length, gone = D[L - 1][0] < '2026-12-01'; SER[t] = c; IDX[t] = idx; nT++;
+  const c = D.map((r) => r[3]), L = c.length, gone = D[L - 1][0] < '2026-12-01'; SER[t] = c; IDX[t] = idx; nT++;
   const jump = [0]; for (let k = 1; k < L; k++) jump.push(jump[k - 1] + (c[k] / c[k - 1] > 2.2 || c[k] / c[k - 1] < 0.3 ? 1 : 0));          // 티커 재사용 · 조정 안 된 분할 의심
   for (let i = 252; i < L; i++) { const day = D[i][0]; if (day < '1996' || !mem(day)) continue; if (jump[Math.min(L - 1, i + 126)] - jump[i - 252]) { nJump++; continue; }
     const x = c[i]; let q = i - 126; for (let k = i - 126; k < i; k++) if (c[k] >= c[q]) q = k; let m = Infinity; for (let k = q - 126; k <= q; k++) if (c[k] < m) m = c[k];

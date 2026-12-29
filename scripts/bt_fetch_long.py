@@ -3,7 +3,7 @@
   python3 scripts/bt_fetch_long.py      이미 받은 종목은 건너뜀(약 1,340종목, 10분에서 30분)
 
 만드는 것 (backtest/data/ 는 공개 저장소에 올리지 않음):
-  backtest/data/sp500.json.gz        S&P 500에 1996년 뒤 있었던 종목의 1990년부터 일봉 [날짜, 종가, 거래량] + 편입 · 편출 기간
+  backtest/data/sp500.json.gz        S&P 500에 1996년 뒤 있었던 종목의 1990년부터 일봉 [날짜, 고가, 저가, 종가, 거래량] + 편입 · 편출 기간
                                      구성: github.com/fja05680/sp500 (MIT) · 일봉: Yahoo(분할 반영, 큰 분배는 bt_fetch 와 같은 조정)
                                      상장폐지 · 인수된 종목은 Yahoo에 없어 빠짐(시험이 해마다 빠진 비율을 찍음)
   backtest/data/ff_momentum_daily.csv  프렌치 교수 자료: 앞 1년(최근 1달 뺌) 상승 순위 10묶음의 1926년부터 하루 수익(CRSP, 상장폐지 종목 포함)
@@ -23,10 +23,10 @@ from queue import Empty, Queue
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bt_fetch as bf  # noqa: E402
 
-CACHE = os.path.join(bf.DATA, "cache_sp500")
+CACHE = os.path.join(bf.DATA, "cache_sp500")     # 다시 받으려면 이 폴더를 지움
 IV_URL = "https://raw.githubusercontent.com/fja05680/sp500/master/" + urllib.parse.quote("S&P 500 Ticker Intervals.csv")
 FF_URL = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/10_Portfolios_Prior_12_2_Daily_CSV.zip"
-START, THREADS = "1990-01-01", 4
+START, THREADS = "1990-01-01", 6
 
 
 def worker(q):
@@ -40,7 +40,8 @@ def worker(q):
             continue
         try:
             got = bf.yahoo(t.replace(".", "-"), START)
-            rows = [[r[0], r[3], r[4]] for r in bf.big_distributions(got[0], got[1])[0]] if got else []
+            z = [(r, a) for r, a in zip(got[0], got[1]) if r[3] and a[1] != 0] if got else []       # 값이 0인 날(옛 종목 오류) 뺌
+            rows = bf.big_distributions([r for r, _ in z], [a for _, a in z])[0] if z else []
             json.dump(rows, open(f, "w"))
         except Exception as e:                       # 못 받은 종목은 다음 실행에서 다시
             print(f"  {t}: {e!r}"[:120], flush=True)

@@ -51,7 +51,7 @@ function scanBase52(d, ma200, { minDays = 15, maxDD = 0.35, cool = 15, firstOnly
   const cur = b ? { kind: 'base', b } : s != null ? { kind: 'forming', s, days: N - 1 - s } : { kind: 'none' };
   return { bases, cur, seq, signals };
 }
-module.exports = { scanBase52, WK52, build: (name) => build(name) };   // build: 26-12-29_base52_new_check.js 가 같은 신호 · 계좌를 다시 씀
+module.exports = { scanBase52, WK52, build: (name, opt) => build(name, opt) };   // build: 26-12-29_base52_new_check.js 가 같은 신호 · 계좌를 다시 씀
 
 // ───── 26-12-27 시험의 구조 손절선 · ATR 을 그대로 씀 ─────
 const SRC = fs.readFileSync(path.join(__dirname, '26-12-27_box_unify_struct_stop.js'), 'utf8');
@@ -66,16 +66,17 @@ if (HAS_NEW) {
 }
 const rate = (day) => (RATE.size ? RATE.get(day) || 0 : 3);
 
-function build(name) {
+// opt.lead false = 주도 산업 조건 뺌(산업이 없는 world('sp')용) · opt.rsMin = RS 문턱(기본 80)
+function build(name, { lead = true, rsMin = 80 } = {}) {
   const W = world(name), S = state(W), A = W.A, M200 = {}, ATR = {};
   for (const t of W.TK) { M200[t] = A.smaArr(W.D[t].map((r) => r.c), 200); ATR[t] = calcAtr14(W.D[t]); }
   const gate = (t, i, box) => {
     const d = W.D[t], day = d[i].t, qi = W.qIdx[day];
     if (qi == null || qi < W.qi0 || qi > W.qi1 || !W.isMem(t, day)) return null;
-    const mk = S.MK[qi], rs = S.RSd[qi][t]; if (rs == null || rs < 80) return null;
+    const mk = S.MK[qi], rs = S.RSd[qi][t]; if (rs == null || rs < rsMin) return null;
     const g = A.regimeOf(d.slice(Math.max(0, i + 1 - W.NS), i + 1)); if (!g) return null;
     if (!(g.r === 2 || (g.dist > 0 && g.s > 0))) return null;
-    const grp = W.grpOf[t] || null; if (!(grp === A.SOLO_G || (grp != null && S.LEADd[qi].has(grp)))) return null;
+    const grp = W.grpOf[t] || null; if (lead && !(grp === A.SOLO_G || (grp != null && S.LEADd[qi].has(grp)))) return null;
     return mk === 'go' || mk === 'wait' || (mk === 'stop' && box === 1) ? { rs, mk } : null;
   };
   const trade = (t, i, box, stop) => {

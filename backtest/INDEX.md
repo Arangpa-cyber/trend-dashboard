@@ -11,6 +11,8 @@
 | `data/market.json.gz` | ^NDX(1985-10부터) · ^IXIC(1971부터, 거래량 1984-10부터) · QQQ(1999-03부터, 배당 포함 종가 `adj`) · ^NDXE(2006-06부터) · QQQE(2012부터) · ^IRX(13주 국채 금리) | `python3 scripts/bt_fetch.py --fresh` |
 | `data/assets.json.gz` | 채권·금·원자재 ETF 일봉(배당 포함 종가 `adj`): IEF 국채 7-10년 · TLT 20년+ · SHY 1-3년(2002-07부터) · GLD 금(2004-11부터) · DBC 원자재(2006-02부터). 26-12-06 빈 자리 시험용 | `python3 scripts/bt_fetch_assets.py` (`bt_fetch.py`의 Yahoo 받기 그대로) |
 | `data/stocks.json.gz` | 2004년부터 일봉: 지금 100종목 + 큰손 종목 + 2007년 뒤 나스닥100에 있었던 종목 중 Yahoo에 있는 것 | 같음 |
+| `data/sp500.json.gz` | S&P 500 실제 구성(1996년부터)과 1990년부터 일봉, 약 820종목(사라진 회사는 Yahoo에 없음) | `python3 scripts/bt_fetch_long.py`(10분에서 30분, 다시 받으려면 `data/cache_sp500/`을 지움) |
+| `data/ff_momentum_daily.csv` | 프렌치 교수 자료, 1926년부터 1년 상승 순위 10묶음의 하루 수익 | 같음 |
 | `data/members.json` | 날짜별 나스닥100 구성(2007-02부터, 위키백과 편입·편출 표) | 같음 |
 | `MANIFEST.json` | 지금 스냅샷의 이름 · 받은 때 · 기간 · 종목 수 · 해시 · 검사 결과 | 같음 |
 | `ticker_map.json` | 손으로 맞춘 티커(이름 바뀐 회사 · 다시 쓰인 티커 · 같은 회사 둘째 주식) | 손으로 고침 |
@@ -34,15 +36,33 @@
 | 파일 | 하는 일 |
 |---|---|
 | `data.js` | 새 데이터 읽기, 날짜별 구성(`membersOn` · `isMember`) |
-| `world.js` | 시험 세계. `world('old')` = `prices.json.gz`(지금 100종목, 시험 2021-12-21부터) · `world('new', { from, to })` = 그날 실제 나스닥100 구성(시험 2007-02부터). 산업 = 지금 종목은 UNIVERSE, `new`의 옛 종목은 `groups_old.json`(`{ groupsOld: false }`면 빼고 예전처럼 null) |
+| `world.js` | 시험 세계. `world('old')` = `prices.json.gz`(지금 100종목, 시험 2021-12-21부터) · `world('new', { from, to })` = 그날 실제 나스닥100 구성(시험 2007-02부터). 산업 = 지금 종목은 UNIVERSE, `new`의 옛 종목은 `groups_old.json`(`{ groupsOld: false }`면 빼고 예전처럼 null) · `world('sp')` = 그날 실제 S&P 500 구성에서 나스닥100에 있었던 종목을 뺀 것(1996-01부터, 산업 없음, 1층 판정은 ^NDX로) |
 | `state.js` | 날마다 RS(그날 구성 종목끼리 순위) · 2층 주도 산업 · 1층 판정, `scan(fn)`으로 종목·날마다 단계 · 위치 · 돌파 · 3층 매수 후보 상태(`inBuy`) |
 | `sim.js` | `fixed`(60일 −10% 손절) · `vsQ`(QQQ 대비) · `appExit`(앱 손절선, 최대 250일) · `portfolio`(자리 10개, 비용 왕복 0.5%, 현금 이자 선택) |
+| `periods.js` | 기간 구간(`SEGS`) · 구간마다 견주기(`compare`) · 판정(`verdict`) · 계좌를 구간마다(`acct`) |
 | `stats.js` | `line`(건수 · 평균 · 중앙 · 이긴 비율 · 큰 10건 뺀 평균) · `byYear` · `halves`(앞뒤 절반) · `cagrMdd` |
 
 모두 index.html 함수(`app.js`로 읽음)를 그대로 쓰고, 그날까지의 일봉 470개로만 판단한다.
-틀을 고치면 먼저 `node backtest/tests/26-12-05_frame_check.js` → "모두 같음 (15개)"(예전 21 EMA·50일선 시험 숫자)인지 본다.
+틀을 고치면 `node backtest/tests/26-12-05_frame_check.js`를 고치기 전과 후에 돌려 출력이 같은지 본다. ("모두 같음 (15개)"는 26-12-06 1층 판정을 바꾸기 전 화면 코드에서만 나옴. 틀이 아니라 화면 규칙이 바뀌어 지금은 늘 "다름"으로 찍힘, 26-12-29 확인.)
 
-새 시험 기본 평가 틀(2026-12-19 사용자 결정, 두 데이터에서 방향이 같을 때만 믿는다):
+### 기간과 확인 방법 (2026-12-29 사용자 결정, 모든 새 시험)
+
+| 차례 | 자료 | 구간 | 믿는 조건 |
+|---|---|---|---|
+| ① 본 시험 | `world('new')` 나스닥100 실제 구성, 2007년부터 전부 | 2007-2009 금융위기 · 2010-2019 긴 상승 · 2020년부터 급락과 회복 반복 | 세 구간 방향이 모두 같음 |
+| ② 확인 | `world('sp')` 나스닥100에 없던 S&P 500 종목, 1996년부터 | 1996-2002 · 2003-2009 · 2010-2019 · 2020년부터 | ①에서 정한 규칙 · 숫자 그대로, 전체가 같은 방향이고 t 2 이상 |
+
+```js
+const { compare, verdict, acct } = require('../lib/periods.js');
+const n = compare('이름', A, B, { val: 'ret' });                  // A · B = [{ day, t, ret }], B가 null이면 A 평균을 0과 견줌
+const s = compare('이름', A2, B2, { val: 'ret', which: 'sp' });
+console.log(verdict(n, s)); acct('계좌', eq);                       // eq = [[날짜, 값]]
+```
+- 판정: 믿을 만함(세 구간 같은 방향 · 나스닥100 t 3 이상 · 큰 5종목을 빼도 같은 방향 · S&P 500 t 2 이상) / 경향(S&P 500에서 확인되지만 나스닥100 크기가 확실하지 않음) / 나스닥100에서만(S&P 500에서 반대이거나 t 2 미만, 또는 확인 못 함) / 믿지 않음(나스닥100 구간마다 다름) / 판단 보류(한 구간 15건 미만). t는 같은 달 사건을 한 덩어리로 묶어 잼.
+- S&P 500 결과를 보고 숫자를 다시 고르지 않는다. 산업 분류가 없어 주도 산업이 들어간 규칙은 ②를 할 수 없음.
+- `world('old')`와 두 구간(2007-2018 · 2019-2026)은 새 시험에 쓰지 않는다. 아래 표의 26-12-29 앞 시험은 그때 구간 그대로 둔다.
+
+새 시험 기본 평가 틀(2026-12-19 사용자 결정, 기간은 위 표대로):
 - 기본 평가는 60일 고정(`fixed`)이 아니라 **실제 추세 추종 홀드 전략**으로 한다(60일 고정은 참고가 필요할 때만 보조로 함께 둔다).
 - **종목 시험**: `26-12-06_exit_by_base.js`의 12-06 확정 규칙 기준 — 200일선 위 단순 박스 돌파(피벗 +5% 안)로 사서, 첫 박스는 `x200b`(200일선 아래 · 처음 손절 −10% 상한 · +2R 본전), 둘째 박스부터는 `ts20`(산 뒤 최고 종가 −20% · 200일선 아래 · 처음 손절)까지 들고 간다. 건당 평균·중앙과 함께 `portfolio`(자리 5개 · 10개, 빈 자리 현금 이자, 왕복 비용 0.5%)의 연복리·최대 낙폭을 본다.
 - **산업 단독 시험**: 주도 산업 진입부터 이탈까지 보유해 연복리·최대 낙폭·동일 비중 시장 초과 수익을 본다.
@@ -51,7 +71,7 @@
 ```js
 const { world } = require('../lib/world.js'), { state } = require('../lib/state.js');
 const { fixed } = require('../lib/sim.js'), { line } = require('../lib/stats.js');
-for (const W of [world('old'), world('new')]) {
+for (const W of [world('new'), world('sp')]) {     // sp에는 산업이 없어 x.lead · x.inBuy는 못 씀
   const S = state(W), ev = [];
   S.scan((x) => { if (x.r === 2 && x.rs >= 80 && x.mkOk /* 시험할 조건 */) ev.push({ day: x.day, tr: fixed(x.d, x.i) }); });
   line(W.name + ' ' + W.span(), ev.map((e) => e.tr));
