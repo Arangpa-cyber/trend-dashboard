@@ -1,0 +1,39 @@
+// 26-12-30: QQQ 하나만 사고팔 때 '다음 날을 조금이라도 알려 주는 것'이 무엇인가 (사용자 요청: 백지에서 전략 찾기, 우위는 운이 아니어야 함)
+// 전략을 만들기 전에 재료부터 하나씩 잼. 재료와 숫자는 재기 전에 정함(널리 알려진 값 그대로, 여기서 숫자를 고르지 않음)
+// 조건은 i일 종가까지만 봄 → 다음 날 시가에 사서 그다음 날 시가까지의 수익(현금 이자 뺌)과, 바로 그 종가에 샀을 때를 함께 찍음
+// 구간 넷: 1999-2002 닷컴 붕괴 · 2003-2009 · 2010-2019 · 2020부터. t = 뉴이-웨스트(20일). 재료가 약 40개라 우연히 2를 넘는 것이 두 개쯤 나옴 → 3 이상만 뚜렷하다고 봄
+// 실행: node backtest/tests/26-12-30_qqq_blank_1_edges.js
+const X = require('../lib/qqq.js'), S = X.load(), { P } = X, { n, day, o, h, l, c, v, rf } = S;
+const SEG = [['1999-2002', '1999', '2003'], ['2003-2009', '2003', '2010'], ['2010-2019', '2010', '2020'], ['2020-지금', '2020', '9999']];
+const M = Object.fromEntries([5, 10, 50, 100, 150, 200, 250].map((k) => [k, X.sma(c, k)])), hi = X.rmax(c, 252), r = X.rets(c), v20 = X.vol(c, 20), r2 = X.rsi(c, 2), lo5 = X.rmin(c, 5), va = X.sma(v, 50), v20a = X.sma(v, 20), v200 = X.sma(v, 200);
+const ibs = c.map((x, i) => (h[i] > l[i] ? (x - l[i]) / (h[i] - l[i]) : 0.5)), mom = (k) => (i) => (i >= k ? c[i] > c[i - k] : null), on = (i) => i;
+const obv = []; { let s = 0; for (let i = 0; i < n; i++) { s += Math.sign(r[i]) * v[i]; obv.push(s); } } const obvM = X.sma(obv, 50);
+const uv = c.map((_, i) => { if (i < 50) return null; let u = 0, d = 0; for (let j = i - 49; j <= i; j++) if (r[j] > 0) u += v[j]; else d += v[j]; return u / d; });
+const vMed = v20.map((x, i) => { if (i < 272) return null; const z = v20.slice(i - 251, i + 1).sort((a, b) => a - b); return z[126]; });
+const mon = day.map((d) => +d.slice(5, 7)), dow = day.map((d) => new Date(d + 'T00:00Z').getUTCDay()), ym = day.map((d) => d.slice(0, 7));
+const fromStart = day.map((_, i) => { let k = 0; while (i - k > 0 && ym[i - k - 1] === ym[i]) k++; return k + 1; }), toEnd = day.map((_, i) => { let k = 0; while (i + k + 1 < n && ym[i + k + 1] === ym[i]) k++; return k; });
+// 달력 조건은 '들고 있을 날(다음 거래일)'로 판단. 거래일 달력은 미리 알 수 있어서 앞을 엿보는 것이 아님
+const T = [
+  ['추세', '50일선 위', (i) => (M[50][i] ? c[i] > M[50][i] : null)], ['추세', '100일선 위', (i) => (M[100][i] ? c[i] > M[100][i] : null)], ['추세', '150일선 위', (i) => (M[150][i] ? c[i] > M[150][i] : null)], ['추세', '200일선 위', (i) => (M[200][i] ? c[i] > M[200][i] : null)], ['추세', '250일선 위', (i) => (M[250][i] ? c[i] > M[250][i] : null)],
+  ['추세', '3개월 전보다 위', mom(63)], ['추세', '6개월 전보다 위', mom(126)], ['추세', '9개월 전보다 위', mom(189)], ['추세', '12개월 전보다 위', mom(252)], ['추세', '1년 고점에서 10% 안', (i) => (i >= 252 ? c[i] > hi[i] * 0.9 : null)], ['추세', '200일선이 20일 전보다 위', (i) => (i >= 219 ? M[200][i] > M[200][i - 20] : null)],
+  ['흔들림', '20일 흔들림이 1년 가운데보다 작음', (i) => (vMed[i] ? v20[i] < vMed[i] : null)], ['흔들림', '20일 흔들림이 연 20% 아래', (i) => (v20[i] ? v20[i] < 0.2 : null)], ['흔들림', '20일 흔들림이 연 30% 넘음', (i) => (v20[i] ? v20[i] > 0.3 : null)],
+  ['짧은 되돌림', '그날 내림', (i) => (i ? r[i] < 0 : null)], ['짧은 되돌림', '사흘 내리 내림', (i) => (i > 3 ? r[i] < 0 && r[i - 1] < 0 && r[i - 2] < 0 : null)], ['짧은 되돌림', '2일 RSI 10 아래', (i) => (r2[i] != null ? r2[i] < 10 : null)], ['짧은 되돌림', '2일 RSI 90 넘음', (i) => (r2[i] != null ? r2[i] > 90 : null)], ['짧은 되돌림', '종가가 그날 범위의 아래 20%', (i) => ibs[i] < 0.2], ['짧은 되돌림', '종가가 그날 범위의 위 20%', (i) => ibs[i] > 0.8], ['짧은 되돌림', '5일 가운데 가장 낮은 종가', (i) => (i >= 5 ? c[i] === lo5[i] : null)], ['짧은 되돌림', '5일 가장 낮은 종가 · 200일선 위', (i) => (M[200][i] ? c[i] === lo5[i] && c[i] > M[200][i] : null)], ['짧은 되돌림', '5일 가장 낮은 종가 · 200일선 아래', (i) => (M[200][i] ? c[i] === lo5[i] && c[i] < M[200][i] : null)],
+  ['거래량', '거래량 50일 평균 1.5배 넘음', (i) => (va[i] ? v[i] > 1.5 * va[i] : null)], ['거래량', '1.5배 넘으며 오름', (i) => (va[i] ? v[i] > 1.5 * va[i] && r[i] > 0 : null)], ['거래량', '1.5배 넘으며 내림', (i) => (va[i] ? v[i] > 1.5 * va[i] && r[i] < 0 : null)], ['거래량', '거래량 50일 평균 0.7배 아래', (i) => (va[i] ? v[i] < 0.7 * va[i] : null)], ['거래량', '20일 평균이 200일 평균보다 큼', (i) => (v200[i] ? v20a[i] > v200[i] : null)], ['거래량', '누적 거래량이 50일 평균 위', (i) => (obvM[i] ? obv[i] > obvM[i] : null)], ['거래량', '50일 오른 날 거래량 > 내린 날', (i) => (uv[i] ? uv[i] > 1 : null)],
+  ['달력', '달 마지막 날과 첫 사흘', (i) => (i + 1 < n ? toEnd[i + 1] === 0 || fromStart[i + 1] <= 3 : null)], ['달력', '11월에서 4월', (i) => (i + 1 < n ? mon[i + 1] >= 11 || mon[i + 1] <= 4 : null)], ...['월', '화', '수', '목', '금'].map((x, k) => ['달력', x + '요일', (i) => (i + 1 < n ? dow[i + 1] === k + 1 : null)]),
+];
+const a0 = day.findIndex((d) => d >= '2000-03-10'), ann = (z) => (z.length ? z.reduce((a, b) => a + b, 0) / z.length * 252 : NaN), xs = (i) => (i + 2 < n ? o[i + 2] / o[i + 1] - 1 - rf[i + 1] : null), xc = (i) => (i + 1 < n ? c[i + 1] / c[i] - 1 - rf[i + 1] : null);
+console.log(`QQQ ${day[0]}부터 ${day[n - 1]}까지 ${n}일 · 재는 날 ${day[a0]}부터(앞 1년은 준비)`);
+console.log('\n== 1. 하루 수익은 밤과 낮 어디서 났나(배당 포함, 연으로 환산, 비용 없음)');
+for (const [lb, a, b] of [['전체', '1999', '9999'], ...SEG]) { let g = 0, d = 0, m = 0; for (let i = 1; i < n; i++) if (day[i] >= a && day[i] < b) { g += Math.log(o[i] / c[i - 1]); d += Math.log(c[i] / o[i]); m++; } console.log(`   ${lb}: 밤(전날 종가 → 시가) ${P(Math.exp(g / m * 252) - 1)} · 낮(시가 → 종가) ${P(Math.exp(d / m * 252) - 1)}`); }
+console.log('\n== 2. 조건이 맞는 날과 아닌 날의 다음 하루(연으로 환산, 현금 이자 뺌). 차이 = 맞음 − 아님 | 구간마다 차이 | 흔들림 = 맞는 날 · 아닌 날의 하루 등락(연)');
+const out = [];
+for (const [g, lb, f] of T) { const Y = [], N = [], z = [], zc = [], sg = SEG.map(() => [[], []]); let m = 0;
+  for (let i = a0; i < n - 2; i++) { const s = f(i); if (s == null) continue; const x = xs(i), y = xc(i); m++; (s ? Y : N).push(x); z.push([s, x]); zc.push([s, y]); const k = SEG.findIndex((q) => day[i + 1] >= q[1] && day[i + 1] < q[2]); sg[k][s ? 0 : 1].push(x); }
+  const dt = (zz) => { const p = zz.filter((q) => q[0]).length / zz.length, my = ann(zz.filter((q) => q[0]).map((q) => q[1])) / 252, mn = ann(zz.filter((q) => !q[0]).map((q) => q[1])) / 252; return { d: (my - mn) * 252, t: X.nwT(zz.map(([s, x]) => (s ? (x - my) / p : -(x - mn) / (1 - p)) + (my - mn)), 20) }; };
+  const A = dt(z), C = dt(zc), sd = (q) => Math.sqrt(ann(q.map((x) => x * x))), ds = sg.map(([a, b]) => (a.length > 20 && b.length > 20 ? ann(a) - ann(b) : NaN)), same = ds.filter((x) => Math.sign(x) === Math.sign(A.d)).length; out.push([g, lb, A, C, same]);
+  console.log(`   [${g}] ${lb} (${Math.round(100 * Y.length / m)}%의 날): ${P(ann(Y), 0)} 대 ${P(ann(N), 0)} → 차이 ${P(A.d, 0)}, t ${A.t.toFixed(1)} (그 종가에 바로 사면 ${P(C.d, 0)}, t ${C.t.toFixed(1)}) | ${ds.map((x) => P(x, 0)).join(' · ')} (같은 방향 ${same}/4) | 흔들림 ${P(sd(Y), 0).slice(1)} · ${P(sd(N), 0).slice(1)}`); }
+console.log('\n== 3. t 절댓값 2 이상이면서 네 구간 가운데 셋 넘게 같은 방향인 재료'); for (const [g, lb, A, C, s] of out) if ((Math.abs(A.t) >= 2 || Math.abs(C.t) >= 2) && s >= 3) console.log(`   [${g}] ${lb}: 시가 t ${A.t.toFixed(1)} · 종가 t ${C.t.toFixed(1)} · ${s}/4`);
+console.log('\n== 4. 흔들림은 미리 알 수 있나: 지난 20일 흔들림과 다음 20일 흔들림 · 다음 20일 수익의 상관(겹치지 않는 20일 칸)');
+{ const cor = (A) => { const m = (k) => A.reduce((s, x) => s + x[k], 0) / A.length, a = m(0), b = m(1); let xy = 0, xx = 0, yy = 0; for (const [p, q] of A) { xy += (p - a) * (q - b); xx += (p - a) ** 2; yy += (q - b) ** 2; } return xy / Math.sqrt(xx * yy); };
+  for (const [lb, a, b] of [['전체', '2000', '9999'], ...SEG]) { const V = [], R = [], G = []; for (let i = a0; i + 20 < n; i += 20) if (day[i] >= a && day[i] < b) { V.push([Math.log(v20[i]), Math.log(v20[i + 20])]); R.push([v20[i], c[i + 20] / c[i] - 1]); G.push([c[i] / c[i - 20] - 1, c[i + 20] / c[i] - 1]); } console.log(`   ${lb}: 흔들림 → 흔들림 ${cor(V).toFixed(2)} · 흔들림 → 수익 ${cor(R).toFixed(2)} · 지난 20일 수익 → 다음 20일 수익 ${cor(G).toFixed(2)} (칸 ${V.length}개)`); }
+  const Z = []; for (let i = a0; i < n - 2; i++) Z.push([v20[i], xs(i)]); const q = [...Z].sort((a, b) => a[0] - b[0]), k = Math.floor(q.length / 5); console.log('   지난 20일 흔들림으로 다섯 묶음(작은 쪽부터) 다음 하루: ' + [0, 1, 2, 3, 4].map((j) => { const z = q.slice(j * k, j === 4 ? q.length : (j + 1) * k), m = ann(z.map((x) => x[1])), s = Math.sqrt(ann(z.map((x) => x[1] ** 2))); return `${P(m, 0)}/흔들림 ${(100 * s).toFixed(0)}% = ${(m / s).toFixed(2)}`; }).join(' · ')); }
