@@ -940,7 +940,7 @@ def settle_pending(hist, pending, series, today):
     return earn_dedupe(hist, series), left
 
 
-# ═════════ 5층 다른 투자자(김진 등) 목록: 대시보드에 없는 것만 따로 받음 ═════════
+# ═════════ 6층 다른 투자자(김진 등) 목록: 대시보드에 없는 것만 따로 받음 ═════════
 FOLLOW_DIR = os.path.join(ROOT, "follow")
 MIN_BARS = 2               # 새 상장 종목은 일봉 2개부터(index.html MIN_BARS와 같은 값)
 FOLLOW_DAYS = 460          # 1년 표시 252 + 200일선 + 단계(20일 기울기·10일 유지)

@@ -2,6 +2,7 @@
 
 아랑파가 쓰는 개인용 나스닥100 추세 대시보드(오닐·미너비니식 주도주 추세 추종).
 클로드와 안티그래비티가 대시보드 저장소에서 일할 때 늘 읽는 문서다. 자세한 규칙은 일의 종류별로 나누어 `rules/` 폴더에 두었다.
+일을 시작하기 전에 `AGENTS.md`도 끝까지 읽는다(모든 AI가 꼭 지킬 것).
 
 - 사이트: https://arangpa-cyber.github.io/trend-dashboard/ (GitHub Pages, main 브랜치 루트)
 - 저장소: Arangpa-cyber/trend-dashboard (Public)
